@@ -12,7 +12,7 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
 
-#include "../dsp_helpers.hpp"  // Complex typedef
+#include <keel/arena.h>
 #include <numkit/ops/helpers.hpp>         // createLike
 
 
@@ -142,11 +142,13 @@ Value nextpow2(const Value &x, keel::Allocator *mr)
         return out;
     }
     if (x.isScalar()) return Value::scalar(nextpow2Element(keel::abs(x.toScalar())), mr);
-    auto out = createLike(x, ValueType::DOUBLE, mr);
+    auto out = createLikeUninit(x, ValueType::DOUBLE, mr);
     keel::f64 *dst = out.doubleDataMut();
-    const keel::usize n = x.numel();
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::ArrayRef<keel::f64> xv = x.viewDouble(scratch);
+    const keel::usize n = xv.size();
     for (keel::usize i = 0; i < n; ++i)
-        dst[i] = nextpow2Element(keel::abs(x.elemAsDouble(i)));
+        dst[i] = nextpow2Element(keel::abs(xv[i]));
     return out;
 }
 

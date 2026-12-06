@@ -12,10 +12,14 @@
 #include <keel/array.h>
 #include <keel/complex.h>
 #include <keel/math.h>
+#include <keel/bits.h>
+#include <keel/fft.h>
+#include <keel/vmath.h>
 #include <stem/signal.h>
 #include <numkit/dsp/convolution.hpp>
 
 #include <numkit/dsp/conv.hpp>
+#include <numkit/ops/coercions.hpp>
 #include <numkit/ops/helpers.hpp>
 #include <numkit/ops/parallel_for.hpp>
 #include <numkit/value/value.hpp>
@@ -23,11 +27,39 @@
 #include <keel/tuple.h>
 #include <numkit/value/value_type.hpp>
 
-#include "../dsp_helpers.hpp"
-#include "../signal_detail.hpp"  // shared argcheck cores
+#include <numkit/dsp/detail/signal_detail.hpp>
 
 
 namespace numkit::signal {
+
+namespace {
+
+keel::Array<keel::f64> convFFT(keel::Allocator *mr,
+                               const keel::f64 *a, keel::usize na,
+                               const keel::f64 *b, keel::usize nb)
+{
+    const keel::usize nc = na + nb - 1u;
+    const keel::usize fftLen = keel::bit_ceil(nc < 2u ? 2u : nc);
+    const keel::usize specLen = keel::fft::rfft_spectrum_len(fftLen);
+
+    keel::Array<keel::f64> pa(fftLen, 0.0, mr);
+    keel::Array<keel::f64> pb(fftLen, 0.0, mr);
+    keel::copy_n(a, na, pa.data());
+    keel::copy_n(b, nb, pb.data());
+
+    keel::Array<keel::c64> fa(specLen, mr);
+    keel::Array<keel::c64> fb(specLen, mr);
+    (void)keel::fft::rfft_1d(pa.as_ref(), keel::fft::FftNormalization::None, fa.as_mut_ref(), mr);
+    (void)keel::fft::rfft_1d(pb.as_ref(), keel::fft::FftNormalization::None, fb.as_mut_ref(), mr);
+    keel::vmath::mul<keel::c64>(fa.data(), fb.data(), fa.data(), specLen);
+
+    keel::Array<keel::f64> full(fftLen, mr);
+    (void)keel::fft::irfft_1d(fa.as_ref(), fftLen, keel::fft::FftNormalization::Backward, full.as_mut_ref(), mr);
+    full.resize(nc);
+    return full;
+}
+
+} // namespace
 
 // ── conv argcheck ─────────────────────────────────────────────────────
 // Reference (R2025b) rejects char/cell with a numeric-or-logical class,
@@ -43,40 +75,19 @@ static void conv_argcheck(const Value &a, const Value &b, keel::StringRef shape)
 }
 
 // ── conv ──────────────────────────────────────────────────────────────
-// Choose direct vs FFT convolution by ACTUAL cost, not na·nb alone. Direct
-// costs na·nb MACs; FFT costs ~K transforms of the zero-padded length. The
-// old `na·nb > T²` rule wrongly chose FFT for a long vector × tiny kernel
-// (e.g. 1e6 × 3 → a 1e6-point FFT for a 3-tap conv), ~100× slower than direct.
 inline bool conv_use_fft(keel::usize na, keel::usize nb)
 {
     if (na == 0 || nb == 0) return false;
     const keel::f64 direct = keel::as<keel::f64>(na) * keel::as<keel::f64>(nb);
-    keel::usize need = na + nb - 1, nfft = 1;
-    while (nfft < need) nfft <<= 1;
+    const keel::usize nfft = keel::bit_ceil(keel::max<keel::usize>(2u, na + nb - 1u));
     const keel::f64 fft = 6.0 * keel::as<keel::f64>(nfft) *
-                       keel::log2(keel::as<keel::f64>(nfft < 2 ? 2 : nfft));
+                       keel::log2(keel::as<keel::f64>(nfft));
     return direct > fft;
 }
 
-// MATLAB conv promotes integer/logical inputs to double — the result is
-// always double, never the integer class (unlike kron/cross). Promote up
-// front so the real fast-path's doubleData() accessors are valid.
 static Value convPromoteToDouble(const Value &v, keel::Allocator *mr)
 {
-    Value r             = ops::createLikeUninit(v, ValueType::DOUBLE, mr);
-    const keel::usize n = v.numel();
-    keel::f64 *dst      = r.doubleDataMut();
-    if (v.type() == ValueType::SINGLE) {
-        const keel::f32 *src = v.singleData();
-        numkit::detail::parallel_for(n, 65536u,
-            [=](keel::usize beg, keel::usize end) {
-                for (keel::usize i = beg; i < end; ++i)
-                    dst[i] = keel::as<keel::f64>(src[i]);
-            }, numkit::detail::kElementwiseMaxWorkers);
-    } else {
-        for (keel::usize i = 0u; i < n; ++i) dst[i] = v.elemAsDouble(i);
-    }
-    return r;
+    return ops::toDoubleArray(v, mr);
 }
 
 // MATLAB conv output orientation (probed vs R2025b): the result follows
@@ -118,20 +129,9 @@ Value conv(const Value &aIn, const Value &bIn, keel::StringRef shape, keel::Allo
     if (a.isComplex() || b.isComplex()) {
         keel::ArenaTemp cscratch = keel::get_scratch(mr);
         const keel::usize nfull = (na == 0 || nb == 0) ? 0 : na + nb - 1;
-        auto toC = [&](const Value &v, keel::usize n) {
-            keel::Array<keel::c64> out(n, cscratch.allocator());
-            if (v.isComplex()) {
-                const keel::c64 *cd = v.complexData();
-                for (keel::usize i = 0; i < n; ++i) out[i] = cd[i];
-            } else {
-                for (keel::usize i = 0; i < n; ++i) out[i] = keel::c64(v.elemAsDouble(i), 0.0);
-            }
-            return out;
-        };
-        auto av = toC(a, na);
-        auto bv = toC(b, nb);
-        keel::Array<keel::c64> full(nfull, cscratch.allocator());
-        for (keel::usize i = 0; i < nfull; ++i) full[i] = keel::c64(0.0, 0.0);
+        const auto av = a.viewComplex(cscratch);
+        const auto bv = b.viewComplex(cscratch);
+        keel::Array<keel::c64> full(nfull, keel::c64(0.0, 0.0), cscratch.allocator());
         for (keel::usize i = 0; i < na; ++i)
             for (keel::usize j = 0; j < nb; ++j)
                 full[i + j] += av[i] * bv[j];
@@ -143,10 +143,9 @@ Value conv(const Value &aIn, const Value &bIn, keel::StringRef shape, keel::Allo
             outStartC = keel::min(na, nb) - 1;
         }
         auto rc = convRowOut(a, b)
-                      ? Value::matrix(1, outLenC, ValueType::COMPLEX, mr)
-                      : Value::matrix(outLenC, 1, ValueType::COMPLEX, mr);
-        keel::c64 *rcd = rc.complexDataMut();
-        for (keel::usize i = 0; i < outLenC; ++i) rcd[i] = full[outStartC + i];
+                      ? Value::matrixUninit(1, outLenC, ValueType::COMPLEX, mr)
+                      : Value::matrixUninit(outLenC, 1, ValueType::COMPLEX, mr);
+        keel::copy_n(full.data() + outStartC, outLenC, rc.complexDataMut());
         return rc;
     }
 
@@ -229,14 +228,8 @@ xcorr(const Value &xIn, const Value &yIn, keel::Allocator *mr)
         if (nc == 0) return keel::make_tuple(keel::move(r), keel::move(lags));
 
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        keel::Array<keel::c64> xc(nx, scratch.allocator()), yc(ny, scratch.allocator());
-        if (xIn.isComplex()) keel::copy_n(xIn.complexData(), nx, xc.data());
-        else for (keel::usize i = 0; i < nx; ++i) xc[i] = keel::c64(xIn.elemAsDouble(i), 0.0);
-        if (yIn.isComplex()) keel::copy_n(yIn.complexData(), ny, yc.data());
-        else for (keel::usize i = 0; i < ny; ++i) yc[i] = keel::c64(yIn.elemAsDouble(i), 0.0);
-
         (void)stem::signal::xcorr(
-            xc.as_ref(), yc.as_ref(),
+            xIn.viewComplex(scratch), yIn.viewComplex(scratch),
             keel::MutArrayRef<keel::c64>(r.complexDataMut(), nc),
             keel::MutArrayRef<keel::f64>(lags.doubleDataMut(), nc),
             scratch.allocator());
@@ -368,28 +361,21 @@ static Value convPromoteIfNeeded(const Value &v, keel::Allocator *mr)
 
 static Value allocLike(const Value &v, ValueType t, keel::Allocator *mr)
 {
-    const auto &d = v.dims();
-    if (d.ndim() <= 2) return Value::matrix(d.rows(), d.cols(), t, mr);
-    if (d.ndim() == 3) return Value::matrix3d(d.rows(), d.cols(), d.pages(), t, mr);
-    keel::Array<keel::usize> od(d.ndim(), mr);
-    for (keel::i32 k = 0; k < d.ndim(); ++k) od[keel::as<keel::usize>(k)] = d.dim(k);
-    return Value::matrixND(od.data(), d.ndim(), t, mr);
+    return Value::forDims(v.dims(), t, mr);
 }
 
 static Value extractPartValue(const Value &v, bool imagPart, keel::Allocator *mr)
 {
-    Value out = allocLike(v, ValueType::DOUBLE, mr);
+    Value out = Value::forDimsUninit(v.dims(), ValueType::DOUBLE, mr);
     keel::f64 *od = out.doubleDataMut();
     const keel::usize n = v.numel();
     if (v.isComplex()) {
-        const keel::c64 *cd = v.complexData();
-        for (keel::usize i = 0; i < n; ++i)
-            od[i] = imagPart ? cd[i].imag() : cd[i].real();
+        if (imagPart) keel::vmath::imag(v.complexData(), od, n);
+        else keel::vmath::real(v.complexData(), od, n);
     } else if (imagPart) {
-        keel::fill(od, od + n, 0.0);
+        keel::fill_n(od, n, 0.0);
     } else {
-        for (keel::usize i = 0; i < n; ++i)
-            od[i] = v.elemAsDouble(i);
+        v.copyAsDouble(od);
     }
     return out;
 }

@@ -17,11 +17,12 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 
-#include "../dsp_helpers.hpp"
-#include "../signal_detail.hpp"
+#include <numkit/dsp/detail/signal_detail.hpp>
 
-#include "keel/fft.h"
-#include "stem/signal.h"
+#include <keel/fft.h>
+#include <keel/linalg.h>
+#include <keel/vmath.h>
+#include <stem/signal.h>
 
 namespace numkit::signal {
 
@@ -59,8 +60,7 @@ Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr)
     keel::f64 *dstRe = realOut.doubleDataMut();
     numkit::detail::parallel_for(total, 65536u,
         [=](keel::usize beg, keel::usize end) {
-            for (keel::usize i = beg; i < end; ++i)
-                dstRe[i] = srcCx[i].real();
+            keel::vmath::real(srcCx + beg, dstRe + beg, end - beg);
         }, numkit::detail::kElementwiseMaxWorkers);
     return realOut;
 }
@@ -109,20 +109,7 @@ static Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, ke
     Value xPromoted;
     const bool needsPromote = (x_in.type() != ValueType::DOUBLE && !x_in.isComplex());
     if (needsPromote) {
-        xPromoted           = ops::createLikeUninit(x_in, ValueType::DOUBLE, mr);
-        keel::f64 *pd       = xPromoted.doubleDataMut();
-        const keel::usize n = x_in.numel();
-        if (x_in.type() == ValueType::SINGLE) {
-            const keel::f32 *ps = x_in.singleData();
-            numkit::detail::parallel_for(n, 65536u,
-                [=](keel::usize beg, keel::usize end) {
-                    for (keel::usize i = beg; i < end; ++i)
-                        pd[i] = keel::as<keel::f64>(ps[i]);
-                }, numkit::detail::kElementwiseMaxWorkers);
-        } else {
-            for (keel::usize i = 0u; i < n; ++i)
-                pd[i] = x_in.elemAsDouble(i);
-        }
+        xPromoted = ops::toDoubleArray(x_in, mr);
     }
     const Value &x       = needsPromote ? xPromoted : x_in;
     const auto &d        = x.dims();
@@ -270,24 +257,22 @@ Value ifftSymmetric(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator 
     const keel::usize origLen = (useDim == 1) ? R : C;
     const keel::usize L       = (n > 0) ? keel::as<keel::usize>(n) : origLen;
 
-    auto getC = [&](keel::usize idx) -> keel::c64 {
-        return X.isComplex() ? X.complexData()[idx]
-                             : keel::c64(X.elemAsDouble(idx), 0.0);
-    };
-
     const keel::usize outR = (useDim == 1) ? L : R;
     const keel::usize outC = (useDim == 1) ? C : L;
     Value Xh = Value::matrix(outR, outC, ValueType::COMPLEX, mr);
     if (Xh.numel() == 0) return ifft(Xh, keel::as<keel::i32>(L), useDim, mr);
     keel::c64 *h = Xh.complexDataMut();
-    for (keel::usize i = 0; i < Xh.numel(); ++i) h[i] = keel::c64(0.0, 0.0);
+    keel::fill_n(h, Xh.numel(), keel::c64(0.0, 0.0));
+
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
 
     const keel::usize nslices = (useDim == 1) ? C : R;
     for (keel::usize s = 0; s < nslices; ++s) {
         auto inIdx  = [&](keel::usize j) { return (useDim == 1) ? (s * R + j) : (s + j * R); };
         auto outIdx = [&](keel::usize j) { return (useDim == 1) ? (s * outR + j) : (s + j * outR); };
         for (keel::usize j = 0; j < L; ++j)
-            h[outIdx(j)] = (j < origLen) ? getC(inIdx(j)) : keel::c64(0.0, 0.0);
+            h[outIdx(j)] = (j < origLen) ? xView[inIdx(j)] : keel::c64(0.0, 0.0);
         h[outIdx(0)] = keel::c64(h[outIdx(0)].real(), 0.0);
         for (keel::usize k = 1; k <= (L - 1) / 2; ++k)
             h[outIdx(L - k)] = keel::conj(h[outIdx(k)]);
@@ -297,10 +282,8 @@ Value ifftSymmetric(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator 
 
     Value Y = ifft(Xh, keel::as<keel::i32>(L), useDim, mr);
     if (!Y.isComplex()) return Y;
-    Value re = Value::matrix(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
-    const keel::c64 *yc = Y.complexData();
-    keel::f64 *rd = re.doubleDataMut();
-    for (keel::usize i = 0; i < Y.numel(); ++i) rd[i] = yc[i].real();
+    Value re = Value::matrixUninit(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
+    keel::vmath::real(Y.complexData(), re.doubleDataMut(), Y.numel());
     return re;
 }
 
@@ -420,20 +403,10 @@ detail::requireFloatInput(x, "czt");
     if (isVector) {
         const keel::usize N = x.numel();
         keel::ArenaTemp arena = keel::get_scratch(mr);
-        keel::Array<keel::c64> buf(N, arena.allocator());
-        if (x.isComplex()) {
-            const keel::c64 *xc = x.complexData();
-            for (keel::usize i = 0; i < N; ++i) buf[i] = xc[i];
-        } else {
-            for (keel::usize i = 0; i < N; ++i) buf[i] = keel::c64(x.elemAsDouble(i), 0.0);
-        }
-        Value y = cztVector(buf.data(), N, m, w, a, mr);
+        const keel::ArrayRef<keel::c64> xView = x.viewComplex(arena);
+        Value y = cztVector(xView.data(), N, m, w, a, mr);
         if (R == 1) return y;
-        Value yCol = Value::complexMatrix(keel::as<keel::usize>(m), 1, mr);
-        keel::c64 *col = yCol.complexDataMut();
-        const keel::c64 *row = y.complexData();
-        for (keel::i32 k = 0; k < m; ++k) col[k] = row[k];
-        return yCol;
+        return Value::fromCol(keel::ArrayRef<keel::c64>(y.complexData(), keel::as<keel::usize>(m)), mr);
     }
 
     const keel::i32 nd = d.ndim();
@@ -447,17 +420,10 @@ detail::requireFloatInput(x, "czt");
     keel::c64 *od = out.complexDataMut();
     const keel::usize nCols = (R > 0) ? (x.numel() / R) : 0;
     keel::ArenaTemp arena = keel::get_scratch(mr);
-    keel::Array<keel::c64> col(R, arena.allocator());
+    const keel::ArrayRef<keel::c64> xView = x.viewComplex(arena);
     for (keel::usize c = 0; c < nCols; ++c) {
-        if (x.isComplex()) {
-            const keel::c64 *xc = x.complexData();
-            for (keel::usize r = 0; r < R; ++r) col[r] = xc[c * R + r];
-        } else {
-            for (keel::usize r = 0; r < R; ++r) col[r] = keel::c64(x.elemAsDouble(c * R + r), 0.0);
-        }
-        Value y = cztVector(col.data(), R, m, w, a, mr);
-        const keel::c64 *yd = y.complexData();
-        for (keel::i32 k = 0; k < m; ++k) od[c * m + k] = yd[k];
+        Value y = cztVector(xView.data() + c * R, R, m, w, a, mr);
+        keel::copy_n(y.complexData(), keel::as<keel::usize>(m), od + c * m);
     }
     return out;
 }
@@ -497,8 +463,7 @@ Value interpft(const Value &x, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
 
     auto pickN = [&](keel::usize r, keel::usize c) -> Value {
         Value Y = Value::complexMatrix(r, c, mr);
-        auto *dst = Y.complexDataMut();
-        for (keel::usize i = 0; i < r * c; ++i) dst[i] = {0.0, 0.0};
+        keel::fill_n(Y.complexDataMut(), r * c, keel::c64(0.0, 0.0));
         return Y;
     };
 
@@ -506,11 +471,9 @@ Value interpft(const Value &x, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
         const keel::f64 s = keel::as<keel::f64>(nOut) / keel::as<keel::f64>(mLen);
         const keel::usize total = v.numel();
         if (v.type() == ValueType::COMPLEX) {
-            auto *p = v.complexDataMut();
-            for (keel::usize i = 0; i < total; ++i) p[i] *= s;
+            keel::linalg::blas::scal(total, s, v.complexDataMut());
         } else if (v.type() == ValueType::DOUBLE) {
-            auto *p = v.doubleDataMut();
-            for (keel::usize i = 0; i < total; ++i) p[i] *= s;
+            keel::linalg::blas::scal(total, s, v.doubleDataMut());
         }
         return v;
     };

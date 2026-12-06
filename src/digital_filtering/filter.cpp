@@ -7,7 +7,9 @@
 #include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/complex.h>
+#include <keel/linalg.h>
 #include <keel/math.h>
+#include <keel/vmath.h>
 #include <stem/signal.h>
 #include <numkit/dsp/filter.hpp>
 
@@ -21,21 +23,11 @@
 
 namespace numkit::signal {
 
-// The raw-buffer IIR recurrence kernels (applyFilterDf2t / ...Complex) moved to
-// the kernel layer — numkit::ops::applyFilterDf2t{,Complex} (nk/ops/
-// iir_filter.hpp), re-exported into this namespace by filter_detail.hpp. The
-// Value-level marshalling helpers below stay in signal.
-
 // Gather a Value into a Complex buffer (real element -> Complex(v, 0)).
 keel::Array<keel::c64> toComplexBuf(const Value &v, keel::usize n, keel::Allocator *mr)
 {
     keel::Array<keel::c64> out(n, mr);
-    if (v.isComplex()) {
-        const keel::c64 *c = v.complexData();
-        for (keel::usize i = 0; i < n; ++i) out[i] = c[i];
-    } else {
-        for (keel::usize i = 0; i < n; ++i) out[i] = keel::c64(v.elemAsDouble(i), 0.0);
-    }
+    v.copyAsComplex(out.data());
     return out;
 }
 
@@ -198,33 +190,21 @@ static FilterState runFilter(const FilterPlan &p, const Value &b,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto bn = keel::Array<keel::f64>(p.nb, scratch.allocator());
     auto an = keel::Array<keel::f64>(p.na, scratch.allocator());
-    const keel::f64 a0 = a.elemAsDouble(0);
-    for (keel::usize i = 0; i < p.nb; ++i) bn[i] = b.elemAsDouble(i) / a0;
-    for (keel::usize i = 0; i < p.na; ++i) an[i] = a.elemAsDouble(i) / a0;
+    b.copyAsDouble(bn.data());
+    a.copyAsDouble(an.data());
+    const keel::f64 invA0 = 1.0 / an[0];
+    keel::linalg::blas::scal(p.nb, invA0, bn.data());
+    keel::linalg::blas::scal(p.na, invA0, an.data());
 
-    // Logical/integer inputs are legal filter inputs — materialize the
-    // non-double ones so the kernel sees contiguous double runs.
-    keel::Array<keel::f64> xmat(0, scratch.allocator());
-    const keel::f64 *xd = nullptr;
-    if (x.type() == ValueType::DOUBLE) {
-        xd = x.doubleData();
-    } else {
-        xmat = keel::Array<keel::f64>(p.nx, scratch.allocator());
-        for (keel::usize i = 0; i < p.nx; ++i) xmat[i] = x.elemAsDouble(i);
-        xd = xmat.data();
-    }
-    keel::Array<keel::f64> zimat(0, scratch.allocator());
+    const keel::ArrayRef<keel::f64> xView = x.viewDouble(scratch);
+    const keel::f64 *xd = xView.data();
+    keel::ArrayRef<keel::f64> ziView;
     const keel::f64 *ziPtr = nullptr;
     keel::usize ziLen = 0;
     if (hasZi) {
-        ziLen = zi.numel();
-        if (zi.type() == ValueType::DOUBLE) {
-            ziPtr = zi.doubleData();
-        } else {
-            zimat = keel::Array<keel::f64>(ziLen, scratch.allocator());
-            for (keel::usize i = 0; i < ziLen; ++i) zimat[i] = zi.elemAsDouble(i);
-            ziPtr = zimat.data();
-        }
+        ziView = zi.viewDouble(scratch);
+        ziLen = ziView.size();
+        ziPtr = ziView.data();
     }
     const bool ziPerSig = hasZi && p.stateLen > 0 && p.nSig > 1
                           && ziLen == p.stateLen * p.nSig;
@@ -233,10 +213,9 @@ static FilterState runFilter(const FilterPlan &p, const Value &b,
     keel::f64 *y = r.doubleDataMut();
     Value zfv = Value::matrix(p.stateLen, zfCols, ValueType::DOUBLE, mr);
     keel::f64 *zfData = zfv.doubleDataMut();
-    for (keel::usize i = 0; i < p.stateLen * zfCols; ++i) zfData[i] = 0.0;
+    keel::fill_n(zfData, p.stateLen * zfCols, 0.0);
     if (p.nSig == 0 && hasZi && p.stateLen)
-        for (keel::usize i = 0; i < p.stateLen && i < ziLen; ++i)
-            zfData[i] = ziPtr[i];
+        keel::copy_n(ziPtr, keel::min(p.stateLen, ziLen), zfData);
     for (keel::usize s = 0; s < p.nSig; ++s) {
         const keel::f64 *ziRun = nullptr;
         keel::usize ziRunLen = 0;
@@ -274,19 +253,13 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
 {
     if (x.isComplex()) {
         const keel::usize nx = x.numel();
-        const auto *xd = x.complexData();
-        Value xRe = Value::matrix(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
-        Value xIm = Value::matrix(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
-        for (keel::usize i = 0; i < nx; ++i) {
-            xRe.doubleDataMut()[i] = xd[i].real();
-            xIm.doubleDataMut()[i] = xd[i].imag();
-        }
+        Value xRe = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
+        Value xIm = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
+        keel::vmath::unpack_complex(x.complexData(), xRe.doubleDataMut(), xIm.doubleDataMut(), nx);
         Value yRe = filtfilt(b, a, xRe, mr);
         Value yIm = filtfilt(b, a, xIm, mr);
-        Value out = Value::matrix(x.dims().rows(), x.dims().cols(), ValueType::COMPLEX, mr);
-        auto *od = out.complexDataMut();
-        for (keel::usize i = 0; i < nx; ++i)
-            od[i] = keel::c64(yRe.doubleData()[i], yIm.doubleData()[i]);
+        Value out = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::COMPLEX, mr);
+        keel::vmath::pack_complex(yRe.doubleData(), yIm.doubleData(), out.complexDataMut(), nx);
         return out;
     }
     const keel::usize nb = b.numel(), na = a.numel(), nx = x.numel();

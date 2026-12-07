@@ -329,10 +329,10 @@ NUMKIT_DSP_API Value convn(const Value &A,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:deconv:tooManyOutputs`, `numkit:deconv:zeroLead`, or `numkit:deconv:inputType`.
 /// @see conv
-NUMKIT_DSP_API void deconv(keel::MutArrayRef<Value> outs,
-                           const Value &u,
+NUMKIT_DSP_API void deconv(const Value &u,
                            const Value &v,
-                           const Value &arg3 = Value(),
+                           const Value &arg3,
+                           keel::MutArrayRef<Value> outs,
                            keel::Allocator *mr = nullptr);
 
 /// @overload
@@ -342,10 +342,10 @@ NUMKIT_DSP_API void deconv(keel::MutArrayRef<Value> outs,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Quotient polynomial `q` as a `DOUBLE` row vector.
 /// @throws numkit::Error  `numkit:deconv:zeroLead` or `numkit:deconv:inputType`.
-NUMKIT_DSP_API Value deconv(const Value &u,
-                            const Value &v,
-                            const Value &arg3 = Value(),
-                            keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_DSP_API Value deconv(const Value &u,
+                                          const Value &v,
+                                          const Value &arg3 = Value(),
+                                          keel::Allocator *mr = nullptr);
 
 /// @brief Typed multi-output @ref deconv returning `ValueOut<2>` (`[q, r]`).
 /// @tparam N    Output arity (must equal `2`).
@@ -357,13 +357,13 @@ NUMKIT_DSP_API Value deconv(const Value &u,
 /// @see deconv
 template <keel::usize N>
 requires (N == 2u)
-inline ValueOut<N> deconv(const Value &u,
-                          const Value &v,
-                          const Value &arg3 = Value(),
-                          keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> deconv(const Value &u,
+                                        const Value &v,
+                                        const Value &arg3 = Value(),
+                                        keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    deconv(keel::MutArrayRef<Value>(buf, N), u, v, arg3, mr);
+    deconv(u, v, arg3, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -402,11 +402,11 @@ NUMKIT_DSP_API Value filter2(const Value &h,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:xcorr:tooManyOutputs`, `numkit:xcorr:maxlagNotInteger`, `numkit:xcorr:badScaleopt`, or `numkit:xcorr:inputType`.
 /// @see xcov, conv
-NUMKIT_DSP_API void xcorr(keel::MutArrayRef<Value> outs,
-                          const Value &x,
-                          const Value &arg2 = Value(),
-                          const Value &arg3 = Value(),
-                          const Value &arg4 = Value(),
+NUMKIT_DSP_API void xcorr(const Value &x,
+                          const Value &arg2,
+                          const Value &arg3,
+                          const Value &arg4,
+                          keel::MutArrayRef<Value> outs,
                           keel::Allocator *mr = nullptr);
 
 /// @overload
@@ -417,11 +417,11 @@ NUMKIT_DSP_API void xcorr(keel::MutArrayRef<Value> outs,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Cross-correlation vector `r`.
 /// @throws numkit::Error  See multi-output overload.
-NUMKIT_DSP_API Value xcorr(const Value &x,
-                           const Value &arg2 = Value(),
-                           const Value &arg3 = Value(),
-                           const Value &arg4 = Value(),
-                           keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_DSP_API Value xcorr(const Value &x,
+                                         const Value &arg2 = Value(),
+                                         const Value &arg3 = Value(),
+                                         const Value &arg4 = Value(),
+                                         keel::Allocator *mr = nullptr);
 
 /// @brief Typed multi-output @ref xcorr returning `ValueOut<2>` (`[r, lags]`).
 /// @tparam N    Output arity (must equal `2`).
@@ -434,14 +434,14 @@ NUMKIT_DSP_API Value xcorr(const Value &x,
 /// @see xcorr
 template <keel::usize N>
 requires (N == 2u)
-inline ValueOut<N> xcorr(const Value &x,
-                         const Value &arg2 = Value(),
-                         const Value &arg3 = Value(),
-                         const Value &arg4 = Value(),
-                         keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> xcorr(const Value &x,
+                                       const Value &arg2 = Value(),
+                                       const Value &arg3 = Value(),
+                                       const Value &arg4 = Value(),
+                                       keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    xcorr(keel::MutArrayRef<Value>(buf, N), x, arg2, arg3, arg4, mr);
+    xcorr(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -459,11 +459,11 @@ inline ValueOut<N> xcorr(const Value &x,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:xcov:tooManyOutputs`, `numkit:xcov:maxlagNotInteger`, `numkit:xcov:badScaleopt`, or `numkit:xcov:inputType`.
 /// @see xcorr
-NUMKIT_DSP_API void xcov(keel::MutArrayRef<Value> outs,
-                         const Value &x,
-                         const Value &arg2 = Value(),
-                         const Value &arg3 = Value(),
-                         const Value &arg4 = Value(),
+NUMKIT_DSP_API void xcov(const Value &x,
+                         const Value &arg2,
+                         const Value &arg3,
+                         const Value &arg4,
+                         keel::MutArrayRef<Value> outs,
                          keel::Allocator *mr = nullptr);
 
 /// @overload
@@ -474,11 +474,11 @@ NUMKIT_DSP_API void xcov(keel::MutArrayRef<Value> outs,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Cross-covariance vector `c`.
 /// @throws numkit::Error  See multi-output overload.
-NUMKIT_DSP_API Value xcov(const Value &x,
-                          const Value &arg2 = Value(),
-                          const Value &arg3 = Value(),
-                          const Value &arg4 = Value(),
-                          keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_DSP_API Value xcov(const Value &x,
+                                        const Value &arg2 = Value(),
+                                        const Value &arg3 = Value(),
+                                        const Value &arg4 = Value(),
+                                        keel::Allocator *mr = nullptr);
 
 /// @brief Typed multi-output @ref xcov returning `ValueOut<2>` (`[c, lags]`).
 /// @tparam N    Output arity (must equal `2`).
@@ -491,14 +491,14 @@ NUMKIT_DSP_API Value xcov(const Value &x,
 /// @see xcov
 template <keel::usize N>
 requires (N == 2u)
-inline ValueOut<N> xcov(const Value &x,
-                        const Value &arg2 = Value(),
-                        const Value &arg3 = Value(),
-                        const Value &arg4 = Value(),
-                        keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> xcov(const Value &x,
+                                      const Value &arg2 = Value(),
+                                      const Value &arg3 = Value(),
+                                      const Value &arg4 = Value(),
+                                      keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    xcov(keel::MutArrayRef<Value>(buf, N), x, arg2, arg3, arg4, mr);
+    xcov(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
@@ -523,12 +523,12 @@ inline ValueOut<N> xcov(const Value &x,
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:filter:inputType`, `numkit:filter:notVector`, `numkit:filter:zeroLead`, `numkit:filter:invalidInitialConditions`, or `numkit:filter:tooManyOutputs`.
 /// @see filtfilt, filter2
-NUMKIT_DSP_API void filter(keel::MutArrayRef<Value> outs,
-                           const Value &b,
+NUMKIT_DSP_API void filter(const Value &b,
                            const Value &a,
                            const Value &x,
-                           const Value &zi = Value(),
-                           const Value &dim = Value(),
+                           const Value &zi,
+                           const Value &dim,
+                           keel::MutArrayRef<Value> outs,
                            keel::Allocator *mr = nullptr);
 
 /// @overload
@@ -540,12 +540,12 @@ NUMKIT_DSP_API void filter(keel::MutArrayRef<Value> outs,
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
 /// @return     Filtered signal `y` matching \p x shape.
 /// @throws numkit::Error  See multi-output overload.
-NUMKIT_DSP_API Value filter(const Value &b,
-                            const Value &a,
-                            const Value &x,
-                            const Value &zi = Value(),
-                            const Value &dim = Value(),
-                            keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_DSP_API Value filter(const Value &b,
+                                          const Value &a,
+                                          const Value &x,
+                                          const Value &zi = Value(),
+                                          const Value &dim = Value(),
+                                          keel::Allocator *mr = nullptr);
 
 /// @brief Typed multi-output @ref filter returning `ValueOut<2>` (`[y, zf]`).
 /// @tparam N   Output arity (must equal `2`).
@@ -559,15 +559,15 @@ NUMKIT_DSP_API Value filter(const Value &b,
 /// @see filter
 template <keel::usize N>
 requires (N == 2u)
-inline ValueOut<N> filter(const Value &b,
-                          const Value &a,
-                          const Value &x,
-                          const Value &zi = Value(),
-                          const Value &dim = Value(),
-                          keel::Allocator *mr = nullptr)
+[[nodiscard]] inline ValueOut<N> filter(const Value &b,
+                                        const Value &a,
+                                        const Value &x,
+                                        const Value &zi = Value(),
+                                        const Value &dim = Value(),
+                                        keel::Allocator *mr = nullptr)
 {
     Value buf[N];
-    filter(keel::MutArrayRef<Value>(buf, N), b, a, x, zi, dim, mr);
+    filter(b, a, x, zi, dim, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 

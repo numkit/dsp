@@ -181,8 +181,8 @@ Value conv2(const Value &arg1, const Value &arg2, const Value &arg3, const Value
     return conv2MatrixImpl(arg1, arg2, arg3, mr);
 }
 
-void deconv(keel::MutArrayRef<Value> outs, const Value &u, const Value &v,
-            const Value & /*arg3*/, keel::Allocator *mr)
+void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
+            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "deconv");
     argcheck::requireNumericOrLogical(u, "deconv", "u", 1);
@@ -200,7 +200,7 @@ void deconv(keel::MutArrayRef<Value> outs, const Value &u, const Value &v,
 Value deconv(const Value &u, const Value &v, const Value &arg3, keel::Allocator *mr)
 {
     Value q;
-    deconv(keel::MutArrayRef<Value>(&q, 1u), u, v, arg3, mr);
+    deconv(u, v, arg3, keel::MutArrayRef<Value>(&q, 1u), mr);
     return q;
 }
 

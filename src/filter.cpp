@@ -23,8 +23,8 @@
 
 namespace numkit::dsp {
 
-void filter(keel::MutArrayRef<Value> outs, const Value &b, const Value &a, const Value &x,
-            const Value &zi, const Value & /*dim*/, keel::Allocator *mr)
+void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
+            const Value & /*dim*/, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "filter");
     argcheck::ArgVoice fv;
@@ -115,7 +115,7 @@ Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, co
              keel::Allocator *mr)
 {
     Value y;
-    filter(keel::MutArrayRef<Value>(&y, 1u), b, a, x, zi, dim, mr);
+    filter(b, a, x, zi, dim, keel::MutArrayRef<Value>(&y, 1u), mr);
     return y;
 }
 

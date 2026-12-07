@@ -67,8 +67,8 @@ CorrArgs parseCorrArgs(const Value &x, const Value &arg2, const Value &arg3, con
 }
 
 template <bool IsXcov>
-void runCorrOrCov(keel::MutArrayRef<Value> outs, const Value &x, const Value &arg2,
-                  const Value &arg3, const Value &arg4, const char *fn, keel::Allocator *mr)
+void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
+                  const char *fn, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
     argcheck::requireNumericOrLogical(x, fn, "x", 1);
@@ -124,31 +124,31 @@ void runCorrOrCov(keel::MutArrayRef<Value> outs, const Value &x, const Value &ar
 
 } // namespace
 
-void xcorr(keel::MutArrayRef<Value> outs, const Value &x, const Value &arg2, const Value &arg3,
-           const Value &arg4, keel::Allocator *mr)
+void xcorr(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runCorrOrCov<false>(outs, x, arg2, arg3, arg4, "xcorr", mr);
+    runCorrOrCov<false>(x, arg2, arg3, arg4, "xcorr", outs, mr);
 }
 
 Value xcorr(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
             keel::Allocator *mr)
 {
     Value r;
-    xcorr(keel::MutArrayRef<Value>(&r, 1u), x, arg2, arg3, arg4, mr);
+    xcorr(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(&r, 1u), mr);
     return r;
 }
 
-void xcov(keel::MutArrayRef<Value> outs, const Value &x, const Value &arg2, const Value &arg3,
-          const Value &arg4, keel::Allocator *mr)
+void xcov(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
+          keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runCorrOrCov<true>(outs, x, arg2, arg3, arg4, "xcov", mr);
+    runCorrOrCov<true>(x, arg2, arg3, arg4, "xcov", outs, mr);
 }
 
 Value xcov(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
            keel::Allocator *mr)
 {
     Value c;
-    xcov(keel::MutArrayRef<Value>(&c, 1u), x, arg2, arg3, arg4, mr);
+    xcov(x, arg2, arg3, arg4, keel::MutArrayRef<Value>(&c, 1u), mr);
     return c;
 }
 

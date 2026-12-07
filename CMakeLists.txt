@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 option(NUMKIT_WITH_SIMD "Enable Highway SIMD acceleration" ON)
+option(NUMKIT_DSP_BUILD_TESTS "Build numkit_dsp C++ unit tests" ON)
 
 include(FetchContent)
 
@@ -19,6 +20,19 @@ if(NOT TARGET numkit_ops)
             GIT_TAG main
         )
         FetchContent_MakeAvailable(numkit_ops)
+    endif()
+endif()
+
+if(NOT TARGET numkit_sys)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../sys/CMakeLists.txt")
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../sys" _deps/numkit_sys)
+    else()
+        FetchContent_Declare(
+            numkit_sys
+            GIT_REPOSITORY https://github.com/numkit/sys.git
+            GIT_TAG main
+        )
+        FetchContent_MakeAvailable(numkit_sys)
     endif()
 endif()
 
@@ -56,20 +70,24 @@ if(NOT TARGET stem::signal)
     FetchContent_Declare(
         stem_signal
         GIT_REPOSITORY https://github.com/stemcpp/signal.git
-        GIT_TAG        52daa20b265d4c6ca63211f9b67f8e1085fc03b2
+        GIT_TAG        cbf59fc247721672f0fd5a0723c7599245e59c82
     )
     FetchContent_MakeAvailable(stem_signal)
 endif()
 
 add_library(numkit_dsp STATIC
-    src/conv.cpp
-    src/iir_filter.cpp
-    src/transforms/fft.cpp
-    src/transforms/transform_helpers.cpp
-    src/convolution/convolution.cpp
-    src/digital_filtering/filter.cpp
+    src/fft.cpp
+    src/fftn.cpp
+    src/transforms.cpp
+    src/convolution.cpp
+    src/convn.cpp
+    src/correlation.cpp
+    src/filter.cpp
+    src/module.cpp
 )
 add_library(numkit::dsp ALIAS numkit_dsp)
+
+target_compile_definitions(numkit_dsp PUBLIC NUMKIT_DSP_STATIC=1)
 
 target_include_directories(numkit_dsp
     PUBLIC
@@ -80,8 +98,8 @@ target_include_directories(numkit_dsp
 )
 
 target_link_libraries(numkit_dsp
-    PUBLIC numkit_value numkit_ops stem::signal
-    PRIVATE keel::fft
+    PUBLIC  numkit_value numkit_ops stem::signal
+    PRIVATE numkit_sys keel::fft
 )
 
 if(NUMKIT_WITH_SIMD)
@@ -93,4 +111,30 @@ if(MSVC)
     target_compile_options(numkit_dsp PRIVATE /W4 /MP /bigobj)
 else()
     target_compile_options(numkit_dsp PRIVATE -Wall -Wextra -fPIC)
+endif()
+
+if(NUMKIT_DSP_BUILD_TESTS AND NUMKIT_BUILD_TESTS)
+    enable_testing()
+    if(NOT TARGET GTest::gtest_main)
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+        set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG v1.14.0
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(googletest)
+    endif()
+
+    add_executable(numkit_dsp_test tests/cpp_api_test.cpp)
+    target_link_libraries(numkit_dsp_test PRIVATE numkit_dsp numkit_sys GTest::gtest_main)
+    if(NUMKIT_WITH_SIMD)
+        target_link_libraries(numkit_dsp_test PRIVATE hwy hwy_contrib)
+    endif()
+    if(MSVC)
+        target_compile_options(numkit_dsp_test PRIVATE /W4 /MP /bigobj)
+    endif()
+    add_test(NAME numkit_dsp_test COMMAND numkit_dsp_test)
 endif()

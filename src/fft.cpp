@@ -139,13 +139,13 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
 
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
 {
-    requireNumericOrLogical(X, "ifft", "X", 1);
+    argcheck::requireNumericOrLogical(X, "ifft", "X", 1);
     const auto &d = X.dims();
     if (d.ndim() > 2) {
         throw Error("ifft: the 'symmetric' option supports vectors and matrices only",
                     0, 0, "ifft", "", "numkit:ifft:symmetricNdims");
     }
-    const keel::i32 useDim = (dim == 0) ? resolveDefaultDim(X) : dim;
+    const keel::i32 useDim = (dim == 0) ? X.dims().firstNonSingletonDim() : dim;
     if (useDim != 1 && useDim != 2) {
         throw Error("ifft: the 'symmetric' option supports dim 1 or 2",
                     0, 0, "ifft", "", "numkit:ifft:symmetricDim");
@@ -189,7 +189,7 @@ Value fft(const Value &x, const Value &n, const Value &dim, keel::Allocator *mr)
     const keel::i32 maxDim = keel::max<keel::i32>(3, x.dims().ndim());
     if (dimVal < 0 || dimVal > maxDim || dimVal > Dims::kMaxRank)
         throw Error("fft: dim out of supported range", 0, 0, "fft", "", "numkit:fft:invalidDim");
-    if (dimVal == 0) dimVal = detail::resolveDefaultDim(x);
+    if (dimVal == 0) dimVal = x.dims().firstNonSingletonDim();
     return detail::fftAlongDim(x, (nVal < 0) ? 0u : keel::as<keel::usize>(nVal),
                                dimVal, /*dir=*/1, mr);
 }
@@ -211,7 +211,7 @@ Value ifft(const Value &X, const Value &arg2, const Value &arg3, const Value &ar
     const keel::i32 maxDim = keel::max<keel::i32>(3, X.dims().ndim());
     if (dimVal < 0 || dimVal > maxDim || dimVal > Dims::kMaxRank)
         throw Error("ifft: dim out of supported range", 0, 0, "ifft", "", "numkit:ifft:invalidDim");
-    if (dimVal == 0) dimVal = detail::resolveDefaultDim(X);
+    if (dimVal == 0) dimVal = X.dims().firstNonSingletonDim();
 
     if (symmetric)
         return detail::ifftSymmetricImpl(X, nVal, dimVal, mr);

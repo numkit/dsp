@@ -54,7 +54,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
 {
     if (!x.isNumeric() && !x.isLogical() && !x.isChar()) {
         const char *fn = inverse ? "ifftshift" : "fftshift";
-        detail::throwInputType(x, fn, "x", 1, "numeric, logical, or char");
+        argcheck::require(x, fn, "x", 1, argcheck::kNumericLogicalChar);
     }
     if (x.type() == ValueType::EMPTY || x.numel() <= 1u) {
         return x;
@@ -87,7 +87,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
 
 Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::Allocator *mr)
 {
-    detail::requireFloatInput(x, "czt", "x", 1);
+    argcheck::requireFloat(x, "czt", "x", 1);
     if (x.isEmpty()) return Value::complexMatrix(0, 0, mr);
 
     const bool isRowVec = (x.dims().ndim() == 2 && x.dims().rows() == 1 && x.dims().cols() > 1);
@@ -100,10 +100,10 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
         throw Error("czt: m must be a positive integer", 0, 0, "czt", "", "numkit:czt:badM");
 
     const keel::c64 wVal = (!w.isUnset() && !w.isEmpty())
-        ? detail::parseScalarComplexArg(w, 3, "W", "czt", "numkit:czt:wNotScalar")
+        ? argcheck::expectedComplex(w, 3, "W", "czt", "wNotScalar")
         : keel::polar(1.0, -keel::tau<keel::f64> / keel::as<keel::f64>(mVal));
     const keel::c64 aVal = (!a.isUnset() && !a.isEmpty())
-        ? detail::parseScalarComplexArg(a, 4, "A", "czt", "numkit:czt:aNotScalar")
+        ? argcheck::expectedComplex(a, 4, "A", "czt", "aNotScalar")
         : keel::c64(1.0, 0.0);
 
     const keel::usize M = keel::as<keel::usize>(mVal);
@@ -144,7 +144,7 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
 
 Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(x, "interpft", "x", 1);
+    argcheck::requireNumericOrLogical(x, "interpft", "x", 1);
     const keel::i32 nVal = argcheck::expectedPositiveInteger(
         argcheck::expectedReal(n, 2, "n", "interpft"), 2, "n", "interpft");
     keel::i32 dimVal = 0;
@@ -157,7 +157,7 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
         throw Error("interpft: dim out of supported range", 0, 0, "interpft", "", "numkit:interpft:badDim");
 
     const auto &d = x.dims();
-    const keel::i32 useDim = (dimVal == 0) ? detail::resolveDefaultDim(x) : dimVal;
+    const keel::i32 useDim = (dimVal == 0) ? x.dims().firstNonSingletonDim() : dimVal;
     const keel::i32 rank = keel::max<keel::i32>(useDim, d.ndim());
     keel::usize inDims[Dims::kMaxRank];
     d.toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
@@ -229,7 +229,8 @@ Value nextpow2(const Value &x, keel::Allocator *mr)
     case ValueType::UINT32: return nextpow2Typed(x, x.uint32Data(), &Value::uint32DataMut, mr);
     case ValueType::UINT64: return nextpow2Typed(x, x.uint64Data(), &Value::uint64DataMut, mr);
     default:
-        detail::throwInputType(x, "nextpow2", "x", 1, "numeric, char, or logical");
+        argcheck::require(x, "nextpow2", "x", 1, argcheck::kNumericLogicalChar);
+        return Value();
     }
 }
 

@@ -23,40 +23,22 @@
 
 namespace numkit::dsp {
 
-namespace {
-
-bool isVectorValue(const Value &v) noexcept
-{
-    if (v.numel() == 0) return false;
-    const Dims &d = v.dims();
-    return d.ndim() <= 2 && (d.dim(0) == 1 || d.dim(1) == 1);
-}
-
-void requireFilterInputType(const Value &v, const char *name)
-{
-    if (!v.isNumeric() && !v.isLogical()) {
-        throw Error(keel::format("filter: {} must be numeric or logical (type is {}).",
-                                 name, mtypeName(v.type())),
-                    0, 0, "filter", "", "numkit:filter:inputType");
-    }
-}
-
-} // namespace
-
 void filter(keel::MutArrayRef<Value> outs, const Value &b, const Value &a, const Value &x,
             const Value &zi, const Value & /*dim*/, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "filter");
-    requireFilterInputType(b, "b");
-    requireFilterInputType(a, "a");
-    requireFilterInputType(x, "x");
+    argcheck::ArgVoice fv;
+    fv.badClass = "inputType";
+    argcheck::requireNumericOrLogical(b, "filter", "b", 1, argcheck::Attr::None, fv);
+    argcheck::requireNumericOrLogical(a, "filter", "a", 2, argcheck::Attr::None, fv);
+    argcheck::requireNumericOrLogical(x, "filter", "x", 3, argcheck::Attr::None, fv);
     const bool hasZi = (!zi.isUnset() && !zi.isEmpty() && !zi.isChar() && !zi.isString());
     if (hasZi)
-        requireFilterInputType(zi, "zi");
+        argcheck::requireNumericOrLogical(zi, "filter", "zi", 4, argcheck::Attr::None, fv);
 
-    if (!isVectorValue(b) || !isVectorValue(a)) {
-        const Value &bad = isVectorValue(b) ? a : b;
-        const char *name = isVectorValue(b) ? "a" : "b";
+    if (!b.isNonEmptyVector() || !a.isNonEmptyVector()) {
+        const Value &bad = b.isNonEmptyVector() ? a : b;
+        const char *name = b.isNonEmptyVector() ? "a" : "b";
         const Dims &d = bad.dims();
         throw Error(keel::format("filter: b and a must be non-empty vectors ({} is {}x{}).",
                                  name, d.dim(0), d.dim(1)),
@@ -139,9 +121,9 @@ Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, co
 
 Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(b, "filtfilt", "b", 1);
-    detail::requireNumericOrLogical(a, "filtfilt", "a", 2);
-    detail::requireNumericOrLogical(x, "filtfilt", "x", 3);
+    argcheck::requireNumericOrLogical(b, "filtfilt", "b", 1);
+    argcheck::requireNumericOrLogical(a, "filtfilt", "a", 2);
+    argcheck::requireNumericOrLogical(x, "filtfilt", "x", 3);
 
     if (x.isComplex()) {
         const keel::usize nx = x.numel();

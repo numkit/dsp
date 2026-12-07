@@ -21,90 +21,25 @@
 
 namespace numkit::dsp::detail {
 
-[[noreturn]] inline void throwInputType(const Value &v, keel::StringRef fn,
-                           keel::StringRef argName, keel::i32 argNum,
-                           keel::StringRef expectation)
-{
-    throw Error(keel::format("{}: input {} ({}) must be {} (got a {} {} array).",
-                             fn, argNum, argName, expectation, v.shapeString(),
-                             mtypeName(v.type())),
-                0, 0, fn, "",
-                keel::format("numkit:{}:inputType", fn));
-}
-
-inline void requireNumericOrLogical(const Value &v, keel::StringRef fn,
-                                    keel::StringRef argName = "x",
-                                    keel::i32 argNum = 1)
-{
-    if (v.isNumeric() || v.isLogical())
-        return;
-    throwInputType(v, fn, argName, argNum, "numeric or logical");
-}
-
-inline void requireFloatInput(const Value &v, keel::StringRef fn,
-                              keel::StringRef argName = "x",
-                              keel::i32 argNum = 1)
-{
-    const ValueType t = v.type();
-    if (t == ValueType::DOUBLE || t == ValueType::SINGLE ||
-        t == ValueType::COMPLEX || t == ValueType::EMPTY)
-        return;
-    throwInputType(v, fn, argName, argNum, "a double or single array");
-}
-
-inline void requireVectorInput(const Value &v, keel::StringRef fn,
-                               keel::StringRef argName = "x",
-                               keel::i32 argNum = 1)
-{
-    if (!v.dims().isVector() || v.numel() == 0)
-        throw Error(keel::format("{}: input {} ({}) must be a non-empty row or column vector (got a {} {} array).",
-                                 fn, argNum, argName, v.shapeString(), mtypeName(v.type())),
-                    0, 0, fn, "",
-                    keel::format("numkit:{}:notVector", fn));
-}
+inline constexpr argcheck::EnumChoice<stem::signal::ConvShape> kConvShapeChoices[] = {
+    {"full", stem::signal::ConvShape::Full},
+    {"same", stem::signal::ConvShape::Same},
+    {"valid", stem::signal::ConvShape::Valid},
+};
 
 inline stem::signal::ConvShape parseConvShape(const Value &v,
                                               keel::StringRef defaultShape,
                                               const char *fn)
 {
-    keel::String shape = keel::String::from(defaultShape);
-    if (!v.isUnset() && !v.isEmpty()) {
-        if (!v.isChar() && !v.isString()) {
-            throw Error(keel::format("{}: shape option must be 'full', 'same', or 'valid' (got a non-string argument)",
-                                     fn),
-                        0, 0, fn, "", keel::format("numkit:{}:badShape", fn));
-        }
-        shape = v.toString();
-    }
-    if (shape == "full") return stem::signal::ConvShape::Full;
-    if (shape == "same") return stem::signal::ConvShape::Same;
-    if (shape == "valid") return stem::signal::ConvShape::Valid;
-    throw Error(keel::format("{}: shape option must be 'full', 'same', or 'valid' (got '{}')",
-                             fn, shape),
-                0, 0, fn, "", keel::format("numkit:{}:badShape", fn));
-}
-
-inline keel::i32 resolveDefaultDim(const Value &x) noexcept
-{
-    return x.dims().firstNonSingletonDim();
-}
-
-inline keel::c64 scalarToComplex(const Value &v)
-{
-    if (v.isComplex())
-        return v.complexData()[0];
-    return keel::c64(v.toScalar(), 0.0);
-}
-
-inline keel::c64 parseScalarComplexArg(const Value &v, keel::i32 argNum,
-                                       keel::StringRef argName, keel::StringRef fn,
-                                       keel::StringRef errId)
-{
-    if (v.numel() != 1u) {
-        throw Error(keel::format("{}: input {} ({}) must be a scalar", fn, argNum, argName),
-                    0, 0, fn, "", errId);
-    }
-    return scalarToComplex(v);
+    stem::signal::ConvShape sh = (defaultShape == "same")
+        ? stem::signal::ConvShape::Same
+        : ((defaultShape == "valid") ? stem::signal::ConvShape::Valid
+                                     : stem::signal::ConvShape::Full);
+    if (v.isUnset() || v.isEmpty()) return sh;
+    argcheck::SlotParser slots(fn, 3u, v);
+    slots.consumeTrailingEnum(sh, kConvShapeChoices, "shape", "badShape", false);
+    slots.expectEnd("badShape");
+    return sh;
 }
 
 inline constexpr argcheck::EnumChoice<bool> kSymmetricChoices[] = {

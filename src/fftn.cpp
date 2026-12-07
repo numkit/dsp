@@ -63,7 +63,7 @@ Value ifft2SymmetricImpl(const Value &X, keel::Allocator *mr)
 void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<keel::usize> &dst,
                     keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(v, fn, "sz", 2);
+    argcheck::requireNumericOrLogical(v, fn, "sz", 2);
     argcheck::extractPositiveSizeVector(v, fn, id, dst, mr);
 }
 

@@ -32,8 +32,8 @@ bool convRowOut(const Value &a, const Value &b) noexcept
 
 Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(A, "conv2", "A", 1);
-    detail::requireNumericOrLogical(B, "conv2", "B", 2);
+    argcheck::requireNumericOrLogical(A, "conv2", "A", 1);
+    argcheck::requireNumericOrLogical(B, "conv2", "B", 2);
     const stem::signal::ConvShape sh = detail::parseConvShape(shapeVal, "full", "conv2");
     if (A.dims().ndim() > 2 || B.dims().ndim() > 2)
         throw Error("conv2: N-D arrays are not supported", 0, 0, "conv2", "", "numkit:conv2:nd");
@@ -77,7 +77,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
 Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const Value &shapeVal,
                          keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(A, "conv2", "A", 3);
+    argcheck::requireNumericOrLogical(A, "conv2", "A", 3);
     const stem::signal::ConvShape sh = detail::parseConvShape(shapeVal, "full", "conv2");
     if (A.dims().ndim() > 2)
         throw Error("conv2: N-D arrays are not supported", 0, 0, "conv2", "", "numkit:conv2:nd");
@@ -123,10 +123,10 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
 
 Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(u, "conv", "a", 1);
-    detail::requireNumericOrLogical(v, "conv", "b", 2);
-    detail::requireVectorInput(u, "conv", "a", 1);
-    detail::requireVectorInput(v, "conv", "b", 2);
+    argcheck::requireNumericOrLogical(u, "conv", "a", 1);
+    argcheck::requireNumericOrLogical(v, "conv", "b", 2);
+    argcheck::requireVector(u, "conv", "a", 1);
+    argcheck::requireVector(v, "conv", "b", 2);
     const stem::signal::ConvShape sh = detail::parseConvShape(shape, "full", "conv");
 
     const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE);
@@ -185,8 +185,8 @@ void deconv(keel::MutArrayRef<Value> outs, const Value &u, const Value &v,
             const Value & /*arg3*/, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "deconv");
-    detail::requireNumericOrLogical(u, "deconv", "u", 1);
-    detail::requireNumericOrLogical(v, "deconv", "v", 2);
+    argcheck::requireNumericOrLogical(u, "deconv", "u", 1);
+    argcheck::requireNumericOrLogical(v, "deconv", "v", 2);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto res = stem::signal::deconv(u.viewDouble(scratch), v.viewDouble(scratch), scratch.allocator());
     if (!res.is_ok())

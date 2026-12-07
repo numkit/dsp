@@ -51,8 +51,8 @@ Value extractComplexPart(const Value &v, bool imagPart, keel::Allocator *mr)
 
 Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(h, "filter2", "h", 1);
-    detail::requireNumericOrLogical(X, "filter2", "X", 2);
+    argcheck::requireNumericOrLogical(h, "filter2", "h", 1);
+    argcheck::requireNumericOrLogical(X, "filter2", "X", 2);
     const stem::signal::ConvShape sh = detail::parseConvShape(shape, "same", "filter2");
     if (h.dims().ndim() > 2 || X.dims().ndim() > 2)
         throw Error("filter2: N-D arrays are not supported", 0, 0, "filter2", "", "numkit:filter2:nd");
@@ -93,8 +93,8 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
 
 Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator *mr)
 {
-    detail::requireNumericOrLogical(A, "convn", "A", 1);
-    detail::requireNumericOrLogical(B, "convn", "B", 2);
+    argcheck::requireNumericOrLogical(A, "convn", "A", 1);
+    argcheck::requireNumericOrLogical(B, "convn", "B", 2);
     const stem::signal::ConvShape sh = detail::parseConvShape(shape, "full", "convn");
 
     const bool wantSingle = (A.type() == ValueType::SINGLE || B.type() == ValueType::SINGLE);

@@ -71,10 +71,10 @@ void runCorrOrCov(keel::MutArrayRef<Value> outs, const Value &x, const Value &ar
                   const Value &arg3, const Value &arg4, const char *fn, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
-    detail::requireNumericOrLogical(x, fn, "x", 1);
+    argcheck::requireNumericOrLogical(x, fn, "x", 1);
     const CorrArgs args = parseCorrArgs(x, arg2, arg3, arg4, fn);
     const Value &y = *args.yPtr;
-    detail::requireNumericOrLogical(y, fn, "y", 2);
+    argcheck::requireNumericOrLogical(y, fn, "y", 2);
 
     const keel::usize outLen = stem::signal::xcov_length(x.numel(), y.numel(), args.maxlag);
     const bool isCol = (x.dims().rows() > 1 && x.dims().cols() == 1);

@@ -200,12 +200,12 @@ NUMKIT_DSP_API Value czt(const Value &x,
 /// preserving Hermitian Nyquist symmetry, and evaluates the inverse DFT scaled by \f$ n / m \f$.
 /// Downgrades to `DOUBLE` when imaginary residuals are within \f$ 10^{-10} \f$.
 ///
-/// @param x    Real or complex vector or 2-D matrix.
+/// @param x    Real or complex scalar, vector, matrix, or N-D array.
 /// @param n    Positive integer number of interpolated samples along \p dim.
-/// @param dim  Optional 1-based axis (`1` rows, `2` columns; unset selects first non-singleton).
+/// @param dim  Optional 1-based axis (`1` rows, `2` columns, ..., up to `Dims::kMaxRank`; unset selects first non-singleton).
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
 /// @return     Interpolated array with extent \p n along \p dim.
-/// @throws numkit::Error  `numkit:interpft:badN`, `numkit:interpft:badDim`, or `numkit:interpft:dimUnsupported`.
+/// @throws numkit::Error  `numkit:interpft:inputType`, `numkit:interpft:badN`, or `numkit:interpft:badDim`.
 /// @see fft, ifft, czt
 NUMKIT_DSP_API Value interpft(const Value &x,
                               const Value &n,
@@ -230,13 +230,14 @@ NUMKIT_DSP_API Value nextpow2(const Value &x, keel::Allocator *mr = nullptr);
 ///
 /// Cyclically rotates elements by \f$ \lfloor N/2 \rfloor \f$ toward the right (equivalently swaps
 /// the first \f$ \lceil N/2 \rceil \f$ elements with the trailing \f$ \lfloor N/2 \rfloor \f$)
-/// along every dimension when \p dim is unset, or strictly along axis \p dim in `{1, 2, 3}`.
+/// along every dimension when \p dim is unset, or strictly along 1-based axis \p dim (up to `Dims::kMaxRank`).
+/// Preserves the input element class (`DOUBLE`, `SINGLE`, `COMPLEX`, integer classes, `LOGICAL`, `CHAR`).
 ///
-/// @param x    Real or complex vector, matrix, or 3-D array.
-/// @param dim  Optional axis in `{1, 2, 3}` (unset shifts all dimensions).
+/// @param x    Numeric, logical, or character scalar, vector, matrix, or N-D array.
+/// @param dim  Optional 1-based axis (`1 .. Dims::kMaxRank`; unset shifts all dimensions).
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
-/// @return     Same-shape, shifted `DOUBLE` or `COMPLEX` array.
-/// @throws numkit::Error  `numkit:fftshift:dim` or `numkit:fftshift:dimNotInteger` for invalid \p dim.
+/// @return     Same-shape, same-type shifted array.
+/// @throws numkit::Error  `numkit:fftshift:inputType`, `numkit:fftshift:dim`, or `numkit:fftshift:dimNotInteger`.
 /// @see ifftshift, fft
 NUMKIT_DSP_API Value fftshift(const Value &x,
                               const Value &dim = Value(),
@@ -245,13 +246,13 @@ NUMKIT_DSP_API Value fftshift(const Value &x,
 /// @brief Inverse zero-frequency shift, undoing @ref fftshift.
 ///
 /// Cyclically shifts by \f$ \lceil N/2 \rceil \f$ so that `ifftshift(fftshift(x)) == x` holds for
-/// both even and odd axis lengths \f$ N \f$, along all axes or single axis \p dim.
+/// both even and odd axis lengths \f$ N \f$, along all axes or single axis \p dim, preserving input type.
 ///
-/// @param x    Real or complex vector, matrix, or 3-D array.
-/// @param dim  Optional axis in `{1, 2, 3}` (unset shifts all dimensions).
+/// @param x    Numeric, logical, or character scalar, vector, matrix, or N-D array.
+/// @param dim  Optional 1-based axis (`1 .. Dims::kMaxRank`; unset shifts all dimensions).
 /// @param mr   Memory resource for output allocation (`nullptr` for process default).
-/// @return     Same-shape, unshifted `DOUBLE` or `COMPLEX` array.
-/// @throws numkit::Error  `numkit:ifftshift:dim` or `numkit:ifftshift:dimNotInteger` for invalid \p dim.
+/// @return     Same-shape, same-type unshifted array.
+/// @throws numkit::Error  `numkit:ifftshift:inputType`, `numkit:ifftshift:dim`, or `numkit:ifftshift:dimNotInteger`.
 /// @see fftshift, ifft
 NUMKIT_DSP_API Value ifftshift(const Value &x,
                                const Value &dim = Value(),

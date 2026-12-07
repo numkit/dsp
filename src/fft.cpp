@@ -25,22 +25,6 @@
 
 namespace numkit::dsp {
 
-namespace {
-
-bool parseSymFlag(const Value &v, const char *fn)
-{
-    keel::String raw = v.toString();
-    keel::String flag = raw.clone();
-    flag.to_ascii_lower_in_place();
-    if (flag == "symmetric") return true;
-    if (flag == "nonsymmetric") return false;
-    throw Error(keel::format("{}: unknown option '{}' (expected 'symmetric' or 'nonsymmetric')",
-                             fn, raw),
-                0, 0, fn, "", keel::format("numkit:{}:badOption", fn));
-}
-
-} // namespace
-
 namespace detail {
 
 Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr)
@@ -231,7 +215,7 @@ Value ifft(const Value &X, const Value &arg2, const Value &arg3, const Value &ar
 
     bool symmetric = false;
     if (last >= 0 && (slots[last]->isChar() || slots[last]->isString())) {
-        symmetric = parseSymFlag(*slots[last], "ifft");
+        symmetric = detail::parseSymmetricOption(*slots[last], "ifft");
         slots[last] = nullptr;
     } else if (!arg4.isUnset()) {
         throw Error("ifft: fourth argument must be 'symmetric' or 'nonsymmetric'",

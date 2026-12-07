@@ -94,32 +94,47 @@ void filter(keel::MutArrayRef<Value> outs, const Value &b, const Value &a, const
     }
 
     const keel::usize zfCols = (nSig > 0) ? nSig : 1;
+    const bool wantZf = (outs.size() > 1u);
     if (isCplx) {
-        Value rc = ops::createLike(x, ValueType::COMPLEX, mr);
-        Value zfv = Value::matrix(stateLen, zfCols, ValueType::COMPLEX, mr);
+        Value rc = (nx > 0u) ? ops::createLikeUninit(x, ValueType::COMPLEX, mr)
+                             : ops::createLike(x, ValueType::COMPLEX, mr);
+        Value zfv = wantZf
+            ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::COMPLEX, mr)
+                                              : Value::matrix(stateLen, zfCols, ValueType::COMPLEX, mr))
+            : Value();
         const keel::ArrayRef<keel::c64> ziRef = hasZi ? zi.viewComplex(scratch)
                                                       : keel::ArrayRef<keel::c64>{};
+        keel::MutArrayRef<keel::c64> zfRef = wantZf
+            ? keel::MutArrayRef<keel::c64>(zfv.complexDataMut(), stateLen * zfCols)
+            : keel::MutArrayRef<keel::c64>{};
         (void)stem::signal::filter_df2t_batch(
             b.viewComplex(scratch), a.viewComplex(scratch), x.viewComplex(scratch),
             sigLen, nSig, ziRef,
-            {rc.complexDataMut(), nx}, {zfv.complexDataMut(), stateLen * zfCols},
+            {rc.complexDataMut(), nx}, zfRef,
             scratch.allocator());
         outs[0] = keel::move(rc);
-        if (outs.size() > 1u) outs[1] = keel::move(zfv);
+        if (wantZf) outs[1] = keel::move(zfv);
         return;
     }
 
-    Value r = ops::createLike(x, ValueType::DOUBLE, mr);
-    Value zfv = Value::matrix(stateLen, zfCols, ValueType::DOUBLE, mr);
+    Value r = (nx > 0u) ? ops::createLikeUninit(x, ValueType::DOUBLE, mr)
+                        : ops::createLike(x, ValueType::DOUBLE, mr);
+    Value zfv = wantZf
+        ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::DOUBLE, mr)
+                                          : Value::matrix(stateLen, zfCols, ValueType::DOUBLE, mr))
+        : Value();
     const keel::ArrayRef<keel::f64> ziRef = hasZi ? zi.viewDouble(scratch)
                                                   : keel::ArrayRef<keel::f64>{};
+    keel::MutArrayRef<keel::f64> zfRef = wantZf
+        ? keel::MutArrayRef<keel::f64>(zfv.doubleDataMut(), stateLen * zfCols)
+        : keel::MutArrayRef<keel::f64>{};
     (void)stem::signal::filter_df2t_batch(
         b.viewDouble(scratch), a.viewDouble(scratch), x.viewDouble(scratch),
         sigLen, nSig, ziRef,
-        {r.doubleDataMut(), nx}, {zfv.doubleDataMut(), stateLen * zfCols},
+        {r.doubleDataMut(), nx}, zfRef,
         scratch.allocator());
     outs[0] = keel::move(r);
-    if (outs.size() > 1u) outs[1] = keel::move(zfv);
+    if (wantZf) outs[1] = keel::move(zfv);
 }
 
 Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, const Value &dim,
@@ -156,7 +171,7 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
     if (av.empty() || av[0] == 0.0)
         throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
 
-    Value r = ops::createLike(x, ValueType::DOUBLE, mr);
+    Value r = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
     if (xv.empty()) return r;
 
     const keel::Error err = stem::signal::filtfilt(

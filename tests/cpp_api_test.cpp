@@ -319,6 +319,81 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     Value ush = dsp::ifftshift(sh, Value(), mr);
     for (keel::usize i = 0; i < 5; ++i)
         EXPECT_DOUBLE_EQ(ush.doubleData()[i], odd.doubleData()[i]);
+
+    // Complex & single-complex nextpow2 + logical/Inf/NaN + long SIMD path
+    Value longVec = Value::matrix(1, 130, ValueType::DOUBLE, mr);
+    for (keel::usize i = 0; i < 130; ++i) longVec.doubleDataMut()[i] = double(i + 1);
+    longVec.doubleDataMut()[5] = keel::kInf;
+    longVec.doubleDataMut()[6] = keel::kNaN;
+    Value longPow = dsp::nextpow2(longVec, mr);
+    EXPECT_DOUBLE_EQ(longPow.doubleData()[0], 0.0);
+    EXPECT_DOUBLE_EQ(longPow.doubleData()[4], 3.0);
+    EXPECT_TRUE(keel::is_inf(longPow.doubleData()[5]));
+    EXPECT_TRUE(keel::is_nan(longPow.doubleData()[6]));
+    EXPECT_DOUBLE_EQ(longPow.doubleData()[127], 7.0);
+    EXPECT_DOUBLE_EQ(longPow.doubleData()[128], 8.0);
+
+    Value cxIn = Value::complexMatrix(1, 2, mr);
+    cxIn.complexDataMut()[0] = keel::c64(3.0, 4.0);
+    cxIn.complexDataMut()[1] = keel::c64(0.0, -9.0);
+    Value cxPow = dsp::nextpow2(cxIn, mr);
+    EXPECT_EQ(cxPow.type(), ValueType::DOUBLE);
+    EXPECT_DOUBLE_EQ(cxPow.doubleData()[0], 3.0);
+    EXPECT_DOUBLE_EQ(cxPow.doubleData()[1], 4.0);
+
+    Value scxIn = Value::complexMatrix(1, 2, mr);
+    scxIn.setSingleComplex(true);
+    scxIn.complexDataMut()[0] = keel::c64(3.0, 4.0);
+    scxIn.complexDataMut()[1] = keel::c64(-5.0, 0.0);
+    Value scxPow = dsp::nextpow2(scxIn, mr);
+    EXPECT_EQ(scxPow.type(), ValueType::SINGLE);
+    EXPECT_FLOAT_EQ(scxPow.singleData()[0], 3.0f);
+    EXPECT_FLOAT_EQ(scxPow.singleData()[1], 3.0f);
+
+    Value logIn = Value::matrix(1, 3, ValueType::LOGICAL, mr);
+    logIn.logicalDataMut()[1] = 1u;
+    Value logPow = dsp::nextpow2(logIn, mr);
+    EXPECT_EQ(logPow.type(), ValueType::DOUBLE);
+    EXPECT_DOUBLE_EQ(logPow.doubleData()[1], 0.0);
+
+    // Type-preserving + 4-D fftshift / ifftshift
+    Value i32v = Value::matrix(1, 4, ValueType::INT32, mr);
+    for (keel::usize i = 0; i < 4; ++i) i32v.int32DataMut()[i] = keel::as<keel::i32>(i + 10);
+    Value i32Sh = dsp::fftshift(i32v, Value(), mr);
+    EXPECT_EQ(i32Sh.type(), ValueType::INT32);
+    EXPECT_EQ(i32Sh.int32Data()[0], 12);
+    EXPECT_EQ(i32Sh.int32Data()[2], 10);
+
+    Value f32Sh = dsp::fftshift(f32In, Value(), mr);
+    EXPECT_EQ(f32Sh.type(), ValueType::SINGLE);
+    EXPECT_FLOAT_EQ(f32Sh.singleData()[0], -5.0f);
+
+    const keel::usize d4[4] = {2u, 2u, 2u, 3u};
+    Value t4 = Value::matrixND(d4, 4, ValueType::UINT16, mr);
+    for (keel::usize i = 0; i < t4.numel(); ++i) t4.uint16DataMut()[i] = keel::as<keel::u16>(i + 1u);
+    Value s4 = dsp::fftshift(t4, Value::scalar(4.0, mr), mr);
+    EXPECT_EQ(s4.type(), ValueType::UINT16);
+    Value u4 = dsp::ifftshift(s4, Value::scalar(4.0, mr), mr);
+    for (keel::usize i = 0; i < t4.numel(); ++i) EXPECT_EQ(u4.uint16Data()[i], t4.uint16Data()[i]);
+
+    Value s4all = dsp::fftshift(t4, Value(), mr);
+    Value u4all = dsp::ifftshift(s4all, Value(), mr);
+    for (keel::usize i = 0; i < t4.numel(); ++i) EXPECT_EQ(u4all.uint16Data()[i], t4.uint16Data()[i]);
+
+    // N-D interpft along dim 3 + downsampling
+    const keel::usize d3[3] = {2u, 2u, 4u};
+    Value v3 = Value::matrixND(d3, 3, ValueType::DOUBLE, mr);
+    for (keel::usize p = 0; p < 4u; ++p)
+        for (keel::usize k = 0; k < 4u; ++k)
+            v3.doubleDataMut()[p * 4u + k] = (k + 1.0) * (1.0 + 0.5 * keel::cos(2.0 * keel::kPi * p / 4.0));
+    Value v3Up = dsp::interpft(v3, Value::scalar(8.0, mr), Value::scalar(3.0, mr), mr);
+    EXPECT_EQ(v3Up.dims().pages(), 8u);
+    for (keel::usize p = 0; p < 4u; ++p)
+        EXPECT_NEAR(v3Up.doubleData()[(2u * p) * 4u + 1u], v3.doubleData()[p * 4u + 1u], 1e-10);
+
+    Value xDown = dsp::interpft(x8, Value::scalar(4.0, mr), Value(), mr);
+    ASSERT_EQ(xDown.numel(), 4u);
+    for (keel::usize i = 0; i < 4u; ++i) EXPECT_NEAR(xDown.doubleData()[i], double(2u * i + 1u), 1e-10);
 }
 
 // ── Convolution, Correlation & IIR Filtering ─────────────────────────────────
@@ -332,12 +407,26 @@ TEST(DspCppApiTest, ConvConv2ConvnFilter2Deconv)
     ASSERT_EQ(c.numel(), 5u);
     EXPECT_DOUBLE_EQ(c.doubleData()[2], 6.0);
 
-    // Separable conv2(u, v, A, "same")
+    // Separable conv2(u, v, A, "same" / "full" / "valid") + single precision
     Value A = Value::matrix(3, 3, ValueType::DOUBLE, mr);
-    for (keel::usize i = 0; i < 9; ++i) A.doubleDataMut()[i] = 1.0;
+    for (keel::usize i = 0; i < 9; ++i) A.doubleDataMut()[i] = double(i + 1);
     Value c2 = dsp::conv2(u, v, A, Value::fromString("same"), mr);
-    EXPECT_EQ(c2.dims().rows(), 3u);
-    EXPECT_EQ(c2.dims().cols(), 3u);
+    Value outerRef = Value::matrix(3, 3, ValueType::DOUBLE, mr);
+    for (keel::usize col = 0; col < 3; ++col)
+        for (keel::usize row = 0; row < 3; ++row)
+            outerRef.doubleDataMut()[row + col * 3] = u.doubleData()[row] * v.doubleData()[col];
+    Value c2Ref = dsp::conv2(A, outerRef, Value::fromString("same"), Value(), mr);
+    ASSERT_EQ(c2.dims().rows(), 3u);
+    ASSERT_EQ(c2.dims().cols(), 3u);
+    for (keel::usize i = 0; i < 9; ++i)
+        EXPECT_NEAR(c2.doubleData()[i], c2Ref.doubleData()[i], 1e-12);
+
+    Value us = Value::matrix(1, 2, ValueType::SINGLE, mr);
+    us.singleDataMut()[0] = 1.0f; us.singleDataMut()[1] = 2.0f;
+    Value c2s = dsp::conv2(us, v, A, Value::fromString("valid"), mr);
+    EXPECT_EQ(c2s.type(), ValueType::SINGLE);
+    EXPECT_EQ(c2s.dims().rows(), 2u);
+    EXPECT_EQ(c2s.dims().cols(), 1u);
 
     // 3-D convn
     Value v3a = Value::matrix3d(2, 2, 2, ValueType::DOUBLE, mr);

@@ -52,7 +52,8 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
     stem::signal::conv_2d_shaped_dims(M, N, P, Q, sh, outR, outC);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (anyCplx) {
-        Value out = Value::matrix(outR, outC, ValueType::COMPLEX, mr);
+        Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr)
+                                             : Value::matrix(outR, outC, ValueType::COMPLEX, mr);
         if (outR > 0u && outC > 0u) {
             (void)stem::signal::conv_2d_shaped(
                 A.viewMatComplex(scratch), B.viewMatComplex(scratch), sh,
@@ -62,7 +63,8 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
         return out;
     }
 
-    Value out = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
+    Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
+                                         : Value::matrix(outR, outC, ValueType::DOUBLE, mr);
     if (outR > 0u && outC > 0u) {
         (void)stem::signal::conv_2d_shaped(
             A.viewMatDouble(scratch), B.viewMatDouble(scratch), sh,
@@ -72,35 +74,49 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
     return ops::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
-Value buildOuterProduct(const Value &u, const Value &v, keel::Allocator *mr)
+Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const Value &shapeVal,
+                         keel::Allocator *mr)
 {
-    const keel::usize m = u.numel();
-    const keel::usize n = v.numel();
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (u.isComplex() || v.isComplex()) {
-        const auto uv = u.viewComplex(scratch);
-        const auto vv = v.viewComplex(scratch);
-        Value k = Value::matrix(m, n, ValueType::COMPLEX, mr);
-        keel::c64 *kd = k.complexDataMut();
-        for (keel::usize c = 0; c < n; ++c) {
-            const keel::c64 vc = vv[c];
-            for (keel::usize r = 0; r < m; ++r)
-                kd[r + c * m] = uv[r] * vc;
-        }
-        return k;
+    detail::requireNumericOrLogical(A, "conv2", "A", 3);
+    const stem::signal::ConvShape sh = detail::parseConvShape(shapeVal, "full", "conv2");
+    if (A.dims().ndim() > 2)
+        throw Error("conv2: N-D arrays are not supported", 0, 0, "conv2", "", "numkit:conv2:nd");
+
+    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE ||
+                             A.type() == ValueType::SINGLE);
+    const bool anyCplx = u.isComplex() || v.isComplex() || A.isComplex();
+    const keel::usize M = A.dims().rows(), N = A.dims().cols();
+    const keel::usize P = u.numel(), Q = v.numel();
+    if (M == 0u || N == 0u || P == 0u || Q == 0u) {
+        const ValueType vt = anyCplx ? ValueType::COMPLEX
+                                     : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
+        return Value::matrix(0, 0, vt, mr);
     }
 
-    const auto uv = u.viewDouble(scratch);
-    const auto vv = v.viewDouble(scratch);
-    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE);
-    Value k = Value::matrix(m, n, ValueType::DOUBLE, mr);
-    keel::f64 *kd = k.doubleDataMut();
-    for (keel::usize c = 0; c < n; ++c) {
-        const keel::f64 vc = vv[c];
-        for (keel::usize r = 0; r < m; ++r)
-            kd[r + c * m] = uv[r] * vc;
+    keel::usize outR = 0u, outC = 0u;
+    stem::signal::conv_2d_shaped_dims(M, N, P, Q, sh, outR, outC);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (anyCplx) {
+        Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr)
+                                             : Value::matrix(outR, outC, ValueType::COMPLEX, mr);
+        if (outR > 0u && outC > 0u) {
+            (void)stem::signal::conv_2d_separable(
+                u.viewComplex(scratch), v.viewComplex(scratch), A.viewMatComplex(scratch), sh,
+                keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
+                scratch.allocator());
+        }
+        return out;
     }
-    return ops::narrowDoubleToSingleIf(k, wantSingle, mr);
+
+    Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
+                                         : Value::matrix(outR, outC, ValueType::DOUBLE, mr);
+    if (outR > 0u && outC > 0u) {
+        (void)stem::signal::conv_2d_separable(
+            u.viewDouble(scratch), v.viewDouble(scratch), A.viewMatDouble(scratch), sh,
+            keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
+            scratch.allocator());
+    }
+    return ops::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 } // namespace
@@ -120,8 +136,11 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (u.isComplex() || v.isComplex()) {
-        Value rc = rowOut ? Value::matrix(1, outLen, ValueType::COMPLEX, mr)
-                          : Value::matrix(outLen, 1, ValueType::COMPLEX, mr);
+        Value rc = (outLen > 0u)
+            ? (rowOut ? Value::matrixUninit(1, outLen, ValueType::COMPLEX, mr)
+                      : Value::matrixUninit(outLen, 1, ValueType::COMPLEX, mr))
+            : (rowOut ? Value::matrix(1, outLen, ValueType::COMPLEX, mr)
+                      : Value::matrix(outLen, 1, ValueType::COMPLEX, mr));
         if (outLen > 0u) {
             (void)stem::signal::conv_1d_shaped(
                 u.viewComplex(scratch), v.viewComplex(scratch), sh,
@@ -130,8 +149,11 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
         return rc;
     }
 
-    Value r = rowOut ? Value::matrix(1, outLen, ValueType::DOUBLE, mr)
-                     : Value::matrix(outLen, 1, ValueType::DOUBLE, mr);
+    Value r = (outLen > 0u)
+        ? (rowOut ? Value::matrixUninit(1, outLen, ValueType::DOUBLE, mr)
+                  : Value::matrixUninit(outLen, 1, ValueType::DOUBLE, mr))
+        : (rowOut ? Value::matrix(1, outLen, ValueType::DOUBLE, mr)
+                  : Value::matrix(outLen, 1, ValueType::DOUBLE, mr));
     if (outLen > 0u) {
         (void)stem::signal::conv_1d_shaped(
             u.viewDouble(scratch), v.viewDouble(scratch), sh,
@@ -154,8 +176,7 @@ Value conv2(const Value &arg1, const Value &arg2, const Value &arg3, const Value
             throw Error("conv2: first two arguments u and v must be numeric or logical vectors",
                         0, 0, "conv2", "", "numkit:conv2:inputType");
         }
-        Value k = buildOuterProduct(arg1, arg2, mr);
-        return conv2MatrixImpl(arg3, k, arg4, mr);
+        return conv2SeparableImpl(arg1, arg2, arg3, arg4, mr);
     }
     return conv2MatrixImpl(arg1, arg2, arg3, mr);
 }

@@ -99,6 +99,29 @@ inline keel::c64 scalarToComplex(const Value &v)
     return keel::c64(v.toScalar(), 0.0);
 }
 
+inline keel::c64 parseScalarComplexArg(const Value &v, keel::i32 argNum,
+                                       keel::StringRef argName, keel::StringRef fn,
+                                       keel::StringRef errId)
+{
+    if (v.numel() != 1u) {
+        throw Error(keel::format("{}: input {} ({}) must be a scalar", fn, argNum, argName),
+                    0, 0, fn, "", errId);
+    }
+    return scalarToComplex(v);
+}
+
+inline bool parseSymmetricOption(const Value &v, const char *fn)
+{
+    keel::String raw = v.toString();
+    keel::String flag = raw.clone();
+    flag.to_ascii_lower_in_place();
+    if (flag == "symmetric") return true;
+    if (flag == "nonsymmetric") return false;
+    throw Error(keel::format("{}: unknown option '{}' (expected 'symmetric' or 'nonsymmetric')",
+                             fn, raw),
+                0, 0, fn, "", keel::format("numkit:{}:badOption", fn));
+}
+
 Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr);
 void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::Allocator *mr);
 Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32 dir,

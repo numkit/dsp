@@ -92,10 +92,17 @@ void runCorrOrCov(keel::MutArrayRef<Value> outs, const Value &x, const Value &ar
     const bool isCplx = x.isComplex() || y.isComplex();
     const ValueType vt = isCplx ? ValueType::COMPLEX : ValueType::DOUBLE;
 
-    Value rOut = colOut ? Value::matrix(outLen, 1, vt, mr)
-                        : Value::matrix(1, outLen, vt, mr);
-    Value lOut = Value::matrix(1, outLen, ValueType::DOUBLE, mr);
-    keel::MutArrayRef<keel::f64> lagsRef(lOut.doubleDataMut(), outLen);
+    const bool wantLags = (outs.size() > 1u);
+    Value rOut = (outLen > 0u)
+        ? (colOut ? Value::matrixUninit(outLen, 1, vt, mr) : Value::matrixUninit(1, outLen, vt, mr))
+        : (colOut ? Value::matrix(outLen, 1, vt, mr) : Value::matrix(1, outLen, vt, mr));
+    Value lOut = wantLags
+        ? ((outLen > 0u) ? Value::matrixUninit(1, outLen, ValueType::DOUBLE, mr)
+                         : Value::matrix(1, outLen, ValueType::DOUBLE, mr))
+        : Value();
+    keel::MutArrayRef<keel::f64> lagsRef = wantLags
+        ? keel::MutArrayRef<keel::f64>(lOut.doubleDataMut(), outLen)
+        : keel::MutArrayRef<keel::f64>{};
 
     if (outLen > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -121,7 +128,7 @@ void runCorrOrCov(keel::MutArrayRef<Value> outs, const Value &x, const Value &ar
     }
 
     outs[0] = keel::move(rOut);
-    if (outs.size() > 1u)
+    if (wantLags)
         outs[1] = keel::move(lOut);
 }
 

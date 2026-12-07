@@ -25,18 +25,6 @@ namespace numkit::dsp {
 
 namespace {
 
-bool parseSymOption(const Value &v, const char *fn)
-{
-    keel::String raw = v.toString();
-    keel::String flag = raw.clone();
-    flag.to_ascii_lower_in_place();
-    if (flag == "symmetric") return true;
-    if (flag == "nonsymmetric") return false;
-    throw Error(keel::format("{}: unknown option '{}' (expected 'symmetric' or 'nonsymmetric')",
-                             fn, raw),
-                0, 0, fn, "", keel::format("numkit:{}:badOption", fn));
-}
-
 Value fft2Impl(const Value &X, keel::i32 m, keel::i32 n, keel::i32 dir, keel::Allocator *mr)
 {
     const keel::usize M = (m < 0) ? 0u : keel::as<keel::usize>(m);
@@ -76,7 +64,7 @@ void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<
     detail::requireNumericOrLogical(v, fn, "sz", 2);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::ArrayRef<keel::f64> sv = v.viewDouble(scratch);
-    dst.resize(sv.size());
+    dst.resize_uninit(sv.size());
     for (keel::usize i = 0; i < sv.size(); ++i) {
         const keel::f64 d = sv[i];
         if (!keel::is_finite(d) || d <= 0.0 || d != keel::floor(d)) {
@@ -148,7 +136,7 @@ Value ifft2(const Value &X, const Value &arg2, const Value &arg3, const Value &a
 
     bool symmetric = false;
     if (last >= 0 && (slots[last]->isChar() || slots[last]->isString())) {
-        symmetric = parseSymOption(*slots[last], "ifft2");
+        symmetric = detail::parseSymmetricOption(*slots[last], "ifft2");
         slots[last] = nullptr;
     } else if (!arg4.isUnset()) {
         throw Error("ifft2: fourth argument must be 'symmetric' or 'nonsymmetric'",
@@ -198,9 +186,9 @@ Value ifftn(const Value &X, const Value &sz, const Value &symflag, keel::Allocat
     const Value *szPtr = sz.isUnset() ? nullptr : &sz;
     bool symmetric = false;
     if (!symflag.isUnset() && (symflag.isChar() || symflag.isString())) {
-        symmetric = parseSymOption(symflag, "ifftn");
+        symmetric = detail::parseSymmetricOption(symflag, "ifftn");
     } else if (szPtr && (szPtr->isChar() || szPtr->isString())) {
-        symmetric = parseSymOption(*szPtr, "ifftn");
+        symmetric = detail::parseSymmetricOption(*szPtr, "ifftn");
         szPtr = nullptr;
     }
 

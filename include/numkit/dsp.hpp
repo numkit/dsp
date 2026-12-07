@@ -70,7 +70,7 @@ NUMKIT_DSP_API void install(PluginContext &ctx);
 /// @return     `COMPLEX` array of the same rank as \p x with extent \p n along \p dim.
 /// @throws numkit::Error  `numkit:fft:nNotInteger`, `numkit:fft:invalidDim`, `numkit:fft:extendDim`, or `numkit:fft:failed`.
 /// @see ifft, fft2, fftn, czt, fftshift
-NUMKIT_DSP_API Value fft(const Value &x,
+[[nodiscard]] NUMKIT_DSP_API Value fft(const Value &x,
                          const Value &n = Value(),
                          const Value &dim = Value(),
                          keel::Allocator *mr = nullptr);
@@ -95,7 +95,7 @@ NUMKIT_DSP_API Value fft(const Value &x,
 /// @return      Inverse-transformed `DOUBLE` or `COMPLEX` array.
 /// @throws numkit::Error  `numkit:ifft:badOption`, `numkit:ifft:invalidDim`, `numkit:ifft:symmetricNdims`, `numkit:ifft:symmetricDim`.
 /// @see fft, ifft2, ifftn
-NUMKIT_DSP_API Value ifft(const Value &X,
+[[nodiscard]] NUMKIT_DSP_API Value ifft(const Value &X,
                           const Value &arg2 = Value(),
                           const Value &arg3 = Value(),
                           const Value &arg4 = Value(),
@@ -114,7 +114,7 @@ NUMKIT_DSP_API Value ifft(const Value &X,
 /// @return    `COMPLEX` matrix with dimensions `(m, n)` (or `size(X)` when defaulted).
 /// @throws numkit::Error  `numkit:fft2:nargin`, `numkit:fft2:mNotInteger`, or `numkit:fft2:nNotInteger`.
 /// @see ifft2, fft, fftn
-NUMKIT_DSP_API Value fft2(const Value &X,
+[[nodiscard]] NUMKIT_DSP_API Value fft2(const Value &X,
                           const Value &m = Value(),
                           const Value &n = Value(),
                           keel::Allocator *mr = nullptr);
@@ -134,7 +134,7 @@ NUMKIT_DSP_API Value fft2(const Value &X,
 /// @return      2-D inverse-transformed `DOUBLE` or `COMPLEX` array.
 /// @throws numkit::Error  `numkit:ifft2:nargin`, `numkit:ifft2:badOption`, `numkit:ifft2:symmetricResize`, or `numkit:ifft2:symmetricNdims`.
 /// @see fft2, ifft, ifftn
-NUMKIT_DSP_API Value ifft2(const Value &X,
+[[nodiscard]] NUMKIT_DSP_API Value ifft2(const Value &X,
                            const Value &arg2 = Value(),
                            const Value &arg3 = Value(),
                            const Value &arg4 = Value(),
@@ -151,7 +151,7 @@ NUMKIT_DSP_API Value ifft2(const Value &X,
 /// @return    `COMPLEX` N-D array with shape matching \p sz (or `size(X)`).
 /// @throws numkit::Error  `numkit:fftn:badSize` if `sz` has non-positive/non-integer entries or exceeds rank.
 /// @see ifftn, fft2, fft
-NUMKIT_DSP_API Value fftn(const Value &X,
+[[nodiscard]] NUMKIT_DSP_API Value fftn(const Value &X,
                           const Value &sz = Value(),
                           keel::Allocator *mr = nullptr);
 
@@ -168,7 +168,7 @@ NUMKIT_DSP_API Value fftn(const Value &X,
 /// @return         Inverse-transformed `DOUBLE` or `COMPLEX` N-D array.
 /// @throws numkit::Error  `numkit:ifftn:badSize` or `numkit:ifftn:badOption`.
 /// @see fftn, ifft2, ifft
-NUMKIT_DSP_API Value ifftn(const Value &X,
+[[nodiscard]] NUMKIT_DSP_API Value ifftn(const Value &X,
                            const Value &sz = Value(),
                            const Value &symflag = Value(),
                            keel::Allocator *mr = nullptr);
@@ -188,7 +188,7 @@ NUMKIT_DSP_API Value ifftn(const Value &X,
 /// @return    `COMPLEX` array of length \p m (or `m`-row matrix/N-D array). Empty input returns empty `COMPLEX`.
 /// @throws numkit::Error  `numkit:czt:inputType`, `numkit:czt:badM`, `numkit:czt:wNotScalar`, or `numkit:czt:aNotScalar`.
 /// @see fft, interpft
-NUMKIT_DSP_API Value czt(const Value &x,
+[[nodiscard]] NUMKIT_DSP_API Value czt(const Value &x,
                          const Value &m = Value(),
                          const Value &w = Value(),
                          const Value &a = Value(),
@@ -207,7 +207,7 @@ NUMKIT_DSP_API Value czt(const Value &x,
 /// @return     Interpolated array with extent \p n along \p dim.
 /// @throws numkit::Error  `numkit:interpft:inputType`, `numkit:interpft:badN`, or `numkit:interpft:badDim`.
 /// @see fft, ifft, czt
-NUMKIT_DSP_API Value interpft(const Value &x,
+[[nodiscard]] NUMKIT_DSP_API Value interpft(const Value &x,
                               const Value &n,
                               const Value &dim = Value(),
                               keel::Allocator *mr = nullptr);
@@ -224,7 +224,7 @@ NUMKIT_DSP_API Value interpft(const Value &x,
 /// @return    Same-shape array preserving `SINGLE` and integer element classes, or `DOUBLE` otherwise.
 /// @throws numkit::Error  `numkit:nextpow2:inputType` when \p x is not numeric, char, or logical.
 /// @see fft, fftshift
-NUMKIT_DSP_API Value nextpow2(const Value &x, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_DSP_API Value nextpow2(const Value &x, keel::Allocator *mr = nullptr);
 
 /// @brief Shift zero-frequency component to the center of the spectrum.
 ///
@@ -239,7 +239,7 @@ NUMKIT_DSP_API Value nextpow2(const Value &x, keel::Allocator *mr = nullptr);
 /// @return     Same-shape, same-type shifted array.
 /// @throws numkit::Error  `numkit:fftshift:inputType`, `numkit:fftshift:dim`, or `numkit:fftshift:dimNotInteger`.
 /// @see ifftshift, fft
-NUMKIT_DSP_API Value fftshift(const Value &x,
+[[nodiscard]] NUMKIT_DSP_API Value fftshift(const Value &x,
                               const Value &dim = Value(),
                               keel::Allocator *mr = nullptr);
 
@@ -254,7 +254,7 @@ NUMKIT_DSP_API Value fftshift(const Value &x,
 /// @return     Same-shape, same-type unshifted array.
 /// @throws numkit::Error  `numkit:ifftshift:inputType`, `numkit:ifftshift:dim`, or `numkit:ifftshift:dimNotInteger`.
 /// @see fftshift, ifft
-NUMKIT_DSP_API Value ifftshift(const Value &x,
+[[nodiscard]] NUMKIT_DSP_API Value ifftshift(const Value &x,
                                const Value &dim = Value(),
                                keel::Allocator *mr = nullptr);
 
@@ -274,7 +274,7 @@ NUMKIT_DSP_API Value ifftshift(const Value &x,
 /// @return       Convolved vector (`DOUBLE`, `SINGLE`, or `COMPLEX`).
 /// @throws numkit::Error  `numkit:conv:inputType`, `numkit:conv:notVector`, or `numkit:conv:badShape`.
 /// @see conv2, convn, deconv, xcorr
-NUMKIT_DSP_API Value conv(const Value &u,
+[[nodiscard]] NUMKIT_DSP_API Value conv(const Value &u,
                           const Value &v,
                           const Value &shape = Value(),
                           keel::Allocator *mr = nullptr);
@@ -294,7 +294,7 @@ NUMKIT_DSP_API Value conv(const Value &u,
 /// @return       2-D convolved matrix (`DOUBLE`, `SINGLE`, or `COMPLEX`).
 /// @throws numkit::Error  `numkit:conv2:inputType`, `numkit:conv2:firstTwoInputsNotVectors`, `numkit:conv2:badShape`, or `numkit:conv2:nd`.
 /// @see conv, convn, filter2
-NUMKIT_DSP_API Value conv2(const Value &arg1,
+[[nodiscard]] NUMKIT_DSP_API Value conv2(const Value &arg1,
                            const Value &arg2,
                            const Value &arg3 = Value(),
                            const Value &arg4 = Value(),
@@ -312,7 +312,7 @@ NUMKIT_DSP_API Value conv2(const Value &arg1,
 /// @return       N-D convolved array (`DOUBLE`, `SINGLE`, or `COMPLEX`).
 /// @throws numkit::Error  `numkit:convn:inputType` or `numkit:convn:badShape`.
 /// @see conv, conv2
-NUMKIT_DSP_API Value convn(const Value &A,
+[[nodiscard]] NUMKIT_DSP_API Value convn(const Value &A,
                            const Value &B,
                            const Value &shape = Value(),
                            keel::Allocator *mr = nullptr);
@@ -322,10 +322,10 @@ NUMKIT_DSP_API Value convn(const Value &A,
 /// Solves \f$ u = \mathrm{conv}(v, q) + r \f$ for quotient \p q and remainder \p r. Promotes
 /// integer and logical inputs to `DOUBLE`. The 1-output overload returns only \p q.
 ///
-/// @param outs  Output slice of length 1 or 2 (`outs[0] = q`, optional `outs[1] = r`).
 /// @param u     Numerator polynomial vector.
 /// @param v     Denominator polynomial vector with non-zero leading coefficient `v(1)`.
 /// @param arg3  Optional reserved method selector (kept for 3-arg call compatibility).
+/// @param outs  Output slice of length 1 or 2 (`outs[0] = q`, optional `outs[1] = r`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:deconv:tooManyOutputs`, `numkit:deconv:zeroLead`, or `numkit:deconv:inputType`.
 /// @see conv
@@ -379,7 +379,7 @@ requires (N == 2u)
 /// @return       Filtered 2-D matrix (`DOUBLE`, `SINGLE`, or `COMPLEX`).
 /// @throws numkit::Error  `numkit:filter2:inputType`, `numkit:filter2:badShape`, or `numkit:filter2:nd`.
 /// @see conv2
-NUMKIT_DSP_API Value filter2(const Value &h,
+[[nodiscard]] NUMKIT_DSP_API Value filter2(const Value &h,
                              const Value &X,
                              const Value &shape = Value(),
                              keel::Allocator *mr = nullptr);
@@ -394,11 +394,11 @@ NUMKIT_DSP_API Value filter2(const Value &h,
 /// selects \p scaleopt (`"none"`, `"biased"`, `"unbiased"`, `"coeff"`, or `"normalized"`); a scalar
 /// numeric in \p arg2 specifies \p maxlag (autocorrelation); a non-scalar numeric specifies \p y.
 ///
-/// @param outs  Output slice of length 1 or 2 (`outs[0] = r`, optional `outs[1] = lags`).
 /// @param x     Primary real or complex input vector.
 /// @param arg2  Optional secondary vector \p y, scalar \p maxlag, or \p scaleopt string.
 /// @param arg3  Optional scalar \p maxlag or \p scaleopt string.
 /// @param arg4  Optional \p scaleopt string (`"none"`, `"biased"`, `"unbiased"`, `"coeff"`, `"normalized"`).
+/// @param outs  Output slice of length 1 or 2 (`outs[0] = r`, optional `outs[1] = lags`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:xcorr:tooManyOutputs`, `numkit:xcorr:maxlagNotInteger`, `numkit:xcorr:badScaleopt`, or `numkit:xcorr:inputType`.
 /// @see xcov, conv
@@ -451,11 +451,11 @@ requires (N == 2u)
 /// optional \p maxlag and \p scaleopt (`"none"`, `"biased"`, `"unbiased"`, `"coeff"`, `"normalized"`)
 /// disambiguation.
 ///
-/// @param outs  Output slice of length 1 or 2 (`outs[0] = c`, optional `outs[1] = lags`).
 /// @param x     Primary real or complex input vector.
 /// @param arg2  Optional secondary vector \p y, scalar \p maxlag, or \p scaleopt string.
 /// @param arg3  Optional scalar \p maxlag or \p scaleopt string.
 /// @param arg4  Optional \p scaleopt string.
+/// @param outs  Output slice of length 1 or 2 (`outs[0] = c`, optional `outs[1] = lags`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:xcov:tooManyOutputs`, `numkit:xcov:maxlagNotInteger`, `numkit:xcov:badScaleopt`, or `numkit:xcov:inputType`.
 /// @see xcorr
@@ -514,12 +514,12 @@ requires (N == 2u)
 /// and threads optional initial delay conditions \p zi (`max(numel(b), numel(a)) - 1` entries
 /// globally or per signal), emitting final delay state \p zf when two outputs are requested.
 ///
-/// @param outs  Output slice of length 1 or 2 (`outs[0] = y`, optional `outs[1] = zf`).
 /// @param b     Non-empty numerator polynomial vector (numeric or logical).
 /// @param a     Non-empty denominator polynomial vector with `a(1) != 0`.
 /// @param x     Input signal vector or matrix (numeric or logical).
 /// @param zi    Optional initial delay state vector/matrix (unset or `[]` uses zero state).
 /// @param dim   Optional dimension selector (reserved for 5-arg call parity).
+/// @param outs  Output slice of length 1 or 2 (`outs[0] = y`, optional `outs[1] = zf`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  `numkit:filter:inputType`, `numkit:filter:notVector`, `numkit:filter:zeroLead`, `numkit:filter:invalidInitialConditions`, or `numkit:filter:tooManyOutputs`.
 /// @see filtfilt, filter2
@@ -585,7 +585,7 @@ requires (N == 2u)
 /// @return    Zero-phase filtered signal with the same dimensions as \p x.
 /// @throws numkit::Error  `numkit:filtfilt:zeroLead` or `numkit:filtfilt:tooShort` on invalid denominator or short input.
 /// @see filter
-NUMKIT_DSP_API Value filtfilt(const Value &b,
+[[nodiscard]] NUMKIT_DSP_API Value filtfilt(const Value &b,
                               const Value &a,
                               const Value &x,
                               keel::Allocator *mr = nullptr);

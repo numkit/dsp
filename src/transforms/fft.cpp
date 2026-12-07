@@ -298,9 +298,7 @@ Value ifft2Symmetric(const Value &X, keel::Allocator *mr)
     if (C > 1) y = ifftSymmetric(y, -1, 2, mr);
     if (R > 1) y = ifftSymmetric(y, -1, 1, mr);
     if (R <= 1 && C <= 1) {
-        const keel::c64 z = X.isComplex() ? X.complexData()[0]
-                                        : keel::c64(X.elemAsDouble(0), 0.0);
-        return Value::scalar(z.real(), mr);
+        return Value::scalar(X.elemAsComplex(0).real(), mr);
     }
     return y;
 }

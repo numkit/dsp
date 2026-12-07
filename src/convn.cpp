@@ -163,22 +163,12 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
     keel::Array<keel::usize> sa(ndu, 1u, scratch.allocator());
     keel::Array<keel::usize> sb(ndu, 1u, scratch.allocator());
     keel::Array<keel::usize> sout(ndu, 1u, scratch.allocator());
-    for (keel::i32 d = 0; d < nd; ++d) {
-        const keel::usize du = keel::as<keel::usize>(d);
-        if (d < da) sa[du] = a.dims().dim(d);
-        if (d < db) sb[du] = b.dims().dim(d);
-        if (sa[du] == 0u || sb[du] == 0u)
-            return Value::matrix(0, 0, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
-        if (sh == stem::signal::ConvShape::Full) {
-            sout[du] = sa[du] + sb[du] - 1u;
-        } else if (sh == stem::signal::ConvShape::Same) {
-            sout[du] = sa[du];
-        } else {
-            if (sa[du] < sb[du])
-                return Value::matrix(0, 0, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
-            sout[du] = sa[du] - sb[du] + 1u;
-        }
-    }
+    a.dims().toPaddedArray(sa.as_mut_ref(), 1u);
+    b.dims().toPaddedArray(sb.as_mut_ref(), 1u);
+    bool isEmpty = false;
+    (void)stem::signal::conv_nd_output_shape(sa.as_ref(), sb.as_ref(), sh, sout.as_mut_ref(), &isEmpty);
+    if (isEmpty)
+        return Value::matrix(0, 0, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
     Value outV = Value::matrixNDUninit(sout.data(), nd, ValueType::DOUBLE, mr);
     (void)stem::signal::conv_nd_shaped(
         {a.doubleData(), a.numel()}, sa.as_ref(),

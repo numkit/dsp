@@ -86,11 +86,7 @@ inline stem::signal::ConvShape parseConvShape(const Value &v,
 
 inline keel::i32 resolveDefaultDim(const Value &x) noexcept
 {
-    const auto &d = x.dims();
-    for (keel::i32 k = 0; k < d.ndim(); ++k) {
-        if (d.dim(k) > 1u) return k + 1;
-    }
-    return 1;
+    return x.dims().firstNonSingletonDim();
 }
 
 inline keel::c64 scalarToComplex(const Value &v)

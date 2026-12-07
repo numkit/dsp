@@ -8,6 +8,7 @@
 #include <keel/array.h>
 #include <keel/complex.h>
 #include <keel/core.h>
+#include <keel/fft.h>
 #include <keel/format.h>
 #include <keel/math.h>
 #include <keel/memory.h>
@@ -16,6 +17,7 @@
 #include <keel/vmath.h>
 
 #include <numkit/dsp.hpp>
+#include <numkit/ops/coercions.hpp>
 #include <numkit/ops/helpers.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
@@ -62,17 +64,7 @@ void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<
                     keel::Allocator *mr)
 {
     detail::requireNumericOrLogical(v, fn, "sz", 2);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::ArrayRef<keel::f64> sv = v.viewDouble(scratch);
-    dst.resize_uninit(sv.size());
-    for (keel::usize i = 0; i < sv.size(); ++i) {
-        const keel::f64 d = sv[i];
-        if (!keel::is_finite(d) || d <= 0.0 || d != keel::floor(d)) {
-            throw Error(keel::format("{}: size entries must be positive integers", fn),
-                        0, 0, fn, "", id);
-        }
-        dst[i] = keel::as<keel::usize>(d);
-    }
+    argcheck::extractPositiveSizeVector(v, fn, id, dst, mr);
 }
 
 Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, const char *fn,
@@ -86,21 +78,40 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
                     0, 0, fn, "", badSizeId);
     }
 
-    const keel::usize n0 = (sz.size() >= 1u) ? sz[0] : 0u;
-    Value Y = detail::fftAlongDim(X, n0, 1, dir, mr, /*downgradeReal=*/false);
-    for (keel::i32 d = 2; d <= ndim; ++d) {
-        if (Y.numel() == 0u) break;
-        const keel::usize reqN = (keel::as<keel::usize>(d) <= sz.size())
-                                     ? sz[keel::as<keel::usize>(d - 1)]
-                                     : 0u;
-        const keel::usize curN = (d <= Y.dims().ndim()) ? Y.dims().dim(d - 1) : 1u;
-        if (Y.isComplex() && (reqN == 0u || reqN == curN)) {
-            detail::fftAlongDimInPlaceComplex(Y, d, dir, mr);
-        } else {
-            Y = detail::fftAlongDim(Y, reqN, d, dir, mr, /*downgradeReal=*/false);
-        }
+    Value xPromoted;
+    const bool needsPromote = (X.type() != ValueType::DOUBLE && !X.isComplex());
+    if (needsPromote) xPromoted = ops::toDoubleArray(X, mr);
+    const Value &x = needsPromote ? xPromoted : X;
+
+    const keel::i32 rank = x.dims().ndim();
+    keel::usize inDims[Dims::kMaxRank];
+    keel::usize outDims[Dims::kMaxRank];
+    x.dims().toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
+    const Dims outShape = sz.empty() ? x.dims() : x.dims().withLeadingDims(sz);
+    outShape.toPaddedArray(keel::MutArrayRef<keel::usize>(outDims, keel::as<keel::usize>(rank)), 1u);
+
+    if (x.numel() == 0u || outShape.numel() == 0u) {
+        return ops::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
     }
-    if (dir == -1 && Y.isComplex())
+
+    Value Y = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
+    const auto kdir = (dir == +1) ? keel::fft::FftDirection::Forward
+                                  : keel::fft::FftDirection::Inverse;
+    const keel::ArrayRef<keel::usize> inDimsRef(inDims, keel::as<keel::usize>(rank));
+    const keel::ArrayRef<keel::usize> outDimsRef(outDims, keel::as<keel::usize>(rank));
+    const keel::MutArrayRef<keel::c64> dstRef(Y.complexDataMut(), Y.numel());
+    const keel::Error err = x.isComplex()
+        ? keel::fft::fft_nd_col_major(
+              keel::ArrayRef<keel::c64>(x.complexData(), x.numel()), inDimsRef, kdir,
+              keel::fft::FftNormalization::Backward, dstRef, outDimsRef, mr)
+        : keel::fft::fft_nd_real_col_major(
+              keel::ArrayRef<keel::f64>(x.doubleData(), x.numel()), inDimsRef, kdir,
+              keel::fft::FftNormalization::Backward, dstRef, outDimsRef, mr);
+    if (!err.is_ok()) {
+        throw Error(keel::format("{}: N-D transform failed", fn),
+                    0, 0, fn, "", "numkit:fftn:failed");
+    }
+    if (dir == -1)
         return detail::downgradeComplexIfAllReal(keel::move(Y), mr);
     return Y;
 }

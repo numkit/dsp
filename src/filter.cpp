@@ -32,14 +32,6 @@ bool isVectorValue(const Value &v) noexcept
     return d.ndim() <= 2 && (d.dim(0) == 1 || d.dim(1) == 1);
 }
 
-keel::usize firstNonSingletonExtent(const Value &x) noexcept
-{
-    const Dims &d = x.dims();
-    for (keel::i32 k = 0; k < d.ndim(); ++k)
-        if (d.dim(k) != 1) return d.dim(k);
-    return x.numel();
-}
-
 void requireFilterInputType(const Value &v, const char *name)
 {
     if (!v.isNumeric() && !v.isLogical()) {
@@ -79,7 +71,7 @@ void filter(keel::MutArrayRef<Value> outs, const Value &b, const Value &a, const
 
     const keel::usize nb = b.numel(), na = a.numel(), nx = x.numel();
     const bool isCplx = b.isComplex() || a.isComplex() || x.isComplex() || (hasZi && zi.isComplex());
-    const keel::usize sigLen = (nx == 0) ? 0 : firstNonSingletonExtent(x);
+    const keel::usize sigLen = (nx == 0) ? 0 : x.dims().firstNonSingletonExtent();
     const keel::usize nSig = (sigLen > 0) ? (nx / sigLen) : 0;
     const keel::usize stateLen = keel::max(nb, na) - 1;
 

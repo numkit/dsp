@@ -49,8 +49,7 @@ void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::All
     const Dims &d = y.dims();
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
     keel::usize dimsArr[Dims::kMaxRank];
-    for (keel::i32 k = 0; k < rank; ++k)
-        dimsArr[k] = (k < d.ndim()) ? d.dim(k) : 1u;
+    d.toPaddedArray(keel::MutArrayRef<keel::usize>(dimsArr, keel::as<keel::usize>(rank)), 1u);
     const keel::usize axisLen = dimsArr[dim - 1];
     if (axisLen <= 1u || y.numel() == 0u) return;
 
@@ -83,11 +82,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
 
     keel::usize inDims[Dims::kMaxRank];
-    keel::usize outDims[Dims::kMaxRank];
-    for (keel::i32 k = 0; k < rank; ++k) {
-        inDims[k] = (k < d.ndim()) ? d.dim(k) : 1u;
-        outDims[k] = inDims[k];
-    }
+    d.toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
 
     const keel::usize axisLen = inDims[dim - 1];
     const keel::usize outAxisLen = (N_req > 0u) ? N_req : axisLen;
@@ -95,14 +90,9 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
         throw Error("fft: extending dimension beyond ndims is not supported when the axis length is 1",
                     0, 0, "fft", "", "numkit:fft:extendDim");
     }
-    outDims[dim - 1] = outAxisLen;
-    const Dims outShape(outDims, rank);
+    const Dims outShape = d.withDim(dim - 1, outAxisLen);
 
-    bool anyZero = (x.numel() == 0u);
-    for (keel::i32 k = 0; k < rank; ++k) {
-        if (outDims[k] == 0u) anyZero = true;
-    }
-    if (anyZero)
+    if (x.numel() == 0u || outShape.numel() == 0u)
         return ops::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
 
     Value result = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);

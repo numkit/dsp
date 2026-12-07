@@ -63,9 +63,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
     const Dims &d = x.dims();
     keel::usize dimsArr[Dims::kMaxRank];
     const keel::i32 nd = d.ndim();
-    for (keel::i32 k = 0; k < nd; ++k) {
-        dimsArr[k] = d.dim(k);
-    }
+    d.toPaddedArray(keel::MutArrayRef<keel::usize>(dimsArr, keel::as<keel::usize>(nd)), 1u);
     const keel::ArrayRef<keel::usize> dimsRef(dimsArr, keel::as<keel::usize>(nd));
 
     Value out = ops::createLikeUninit(x, x.type(), mr);
@@ -126,11 +124,7 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
         return out;
     }
 
-    const keel::i32 nd = d.ndim();
-    keel::usize outDims[Dims::kMaxRank];
-    outDims[0] = M;
-    for (keel::i32 i = 1; i < nd; ++i) outDims[i] = d.dim(i);
-    const Dims outShape(outDims, nd);
+    const Dims outShape = d.withDim(0, M);
     const keel::usize nCols = (R > 0u) ? (x.numel() / R) : 0u;
     if (nCols == 0u) {
         return ops::createForDims(outShape, ValueType::COMPLEX, mr);
@@ -166,17 +160,12 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
     const keel::i32 useDim = (dimVal == 0) ? detail::resolveDefaultDim(x) : dimVal;
     const keel::i32 rank = keel::max<keel::i32>(useDim, d.ndim());
     keel::usize inDims[Dims::kMaxRank];
-    keel::usize outDims[Dims::kMaxRank];
-    for (keel::i32 k = 0; k < rank; ++k) {
-        inDims[k] = (k < d.ndim()) ? d.dim(k) : 1u;
-        outDims[k] = inDims[k];
-    }
+    d.toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
 
     const keel::usize nOut = keel::as<keel::usize>(nVal);
     const keel::usize mLen = inDims[useDim - 1];
     if (mLen == 0u || nOut == mLen) return x;
-    outDims[useDim - 1] = nOut;
-    const Dims outShape(outDims, rank);
+    const Dims outShape = d.withDim(useDim - 1, nOut);
     if (x.numel() == 0u) return ops::createForDims(outShape, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);

@@ -20,7 +20,7 @@
 
 namespace numkit::dsp::detail {
 
-inline void throwInputType(const Value &v, keel::StringRef fn,
+[[noreturn]] inline void throwInputType(const Value &v, keel::StringRef fn,
                            keel::StringRef argName, keel::i32 argNum,
                            keel::StringRef expectation)
 {

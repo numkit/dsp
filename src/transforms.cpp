@@ -5,6 +5,7 @@
 #include "dsp_internal.hpp"
 
 #include <keel/arena.h>
+#include <keel/bits.h>
 #include <keel/complex.h>
 #include <keel/core.h>
 #include <keel/fft.h>
@@ -23,12 +24,24 @@ namespace numkit::dsp {
 
 namespace {
 
-inline keel::f64 nextpow2Element(keel::f64 v_abs) noexcept
+template <typename IntT>
+Value nextpow2Integer(const Value &x, const IntT *src, IntT *(Value::*mutFn)(), keel::Allocator *mr)
 {
-    if (keel::is_nan(v_abs)) return keel::Limits<keel::f64>::quiet_nan();
-    if (keel::is_inf(v_abs)) return keel::Limits<keel::f64>::infinity();
-    if (v_abs == 0.0) return 0.0;
-    return keel::ceil(keel::log2(v_abs));
+    Value out = ops::createLikeUninit(x, x.type(), mr);
+    const keel::usize n = x.numel();
+    if (n == 0u) return out;
+    IntT *dst = (out.*mutFn)();
+    for (keel::usize i = 0u; i < n; ++i) {
+        keel::u64 mag = 0ULL;
+        if constexpr (keel::IsSigned<IntT>) {
+            const keel::i64 v = keel::as<keel::i64>(src[i]);
+            mag = (v < 0) ? (0ULL - keel::as<keel::u64>(v)) : keel::as<keel::u64>(v);
+        } else {
+            mag = keel::as<keel::u64>(src[i]);
+        }
+        dst[i] = keel::as<IntT>(keel::bit_ceil_log2(mag));
+    }
+    return out;
 }
 
 Value cyclicShiftAll(const Value &x, bool inverse, keel::Allocator *mr)
@@ -168,24 +181,66 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
 
 Value nextpow2(const Value &x, keel::Allocator *mr)
 {
-    if (x.isEmpty()) return x;
-    if (x.isComplex()) {
-        if (x.isScalar())
-            return Value::scalar(nextpow2Element(keel::abs(x.complexData()[0])), mr);
+    const keel::usize n = x.numel();
+    switch (x.type()) {
+    case ValueType::EMPTY:
+        return Value::matrix(0, 0, ValueType::DOUBLE, mr);
+    case ValueType::DOUBLE: {
         Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
+        const keel::f64 *src = x.doubleData();
         keel::f64 *dst = out.doubleDataMut();
-        const keel::c64 *src = x.complexData();
-        const keel::usize n = x.numel();
-        for (keel::usize i = 0; i < n; ++i) dst[i] = nextpow2Element(keel::abs(src[i]));
+        for (keel::usize i = 0u; i < n; ++i) dst[i] = keel::next_pow2_exp(src[i]);
         return out;
     }
-    if (x.isScalar()) return Value::scalar(nextpow2Element(keel::abs(x.toScalar())), mr);
-    Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::ArrayRef<keel::f64> xv = x.viewDouble(scratch);
-    for (keel::usize i = 0; i < xv.size(); ++i) dst[i] = nextpow2Element(keel::abs(xv[i]));
-    return out;
+    case ValueType::SINGLE: {
+        Value out = ops::createLikeUninit(x, ValueType::SINGLE, mr);
+        const keel::f32 *src = x.singleData();
+        keel::f32 *dst = out.singleDataMut();
+        for (keel::usize i = 0u; i < n; ++i) dst[i] = keel::next_pow2_exp(src[i]);
+        return out;
+    }
+    case ValueType::COMPLEX: {
+        const keel::c64 *src = x.complexData();
+        if (x.isSingleComplex()) {
+            Value out = ops::createLikeUninit(x, ValueType::SINGLE, mr);
+            keel::f32 *dst = out.singleDataMut();
+            for (keel::usize i = 0u; i < n; ++i) {
+                const keel::f32 mag = keel::hypot(keel::as<keel::f32>(src[i].real()),
+                                                  keel::as<keel::f32>(src[i].imag()));
+                dst[i] = keel::next_pow2_exp(mag);
+            }
+            return out;
+        }
+        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
+        keel::f64 *dst = out.doubleDataMut();
+        for (keel::usize i = 0u; i < n; ++i) dst[i] = keel::next_pow2_exp(keel::abs(src[i]));
+        return out;
+    }
+    case ValueType::LOGICAL: {
+        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
+        keel::fill_n(out.doubleDataMut(), n, 0.0);
+        return out;
+    }
+    case ValueType::CHAR: {
+        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
+        const char *src = x.charData();
+        keel::f64 *dst = out.doubleDataMut();
+        for (keel::usize i = 0u; i < n; ++i) {
+            dst[i] = keel::as<keel::f64>(keel::bit_ceil_log2(keel::as<keel::u64>(keel::as<keel::u8>(src[i]))));
+        }
+        return out;
+    }
+    case ValueType::INT8:   return nextpow2Integer(x, x.int8Data(),   &Value::int8DataMut,   mr);
+    case ValueType::INT16:  return nextpow2Integer(x, x.int16Data(),  &Value::int16DataMut,  mr);
+    case ValueType::INT32:  return nextpow2Integer(x, x.int32Data(),  &Value::int32DataMut,  mr);
+    case ValueType::INT64:  return nextpow2Integer(x, x.int64Data(),  &Value::int64DataMut,  mr);
+    case ValueType::UINT8:  return nextpow2Integer(x, x.uint8Data(),  &Value::uint8DataMut,  mr);
+    case ValueType::UINT16: return nextpow2Integer(x, x.uint16Data(), &Value::uint16DataMut, mr);
+    case ValueType::UINT32: return nextpow2Integer(x, x.uint32Data(), &Value::uint32DataMut, mr);
+    case ValueType::UINT64: return nextpow2Integer(x, x.uint64Data(), &Value::uint64DataMut, mr);
+    default:
+        detail::throwInputType(x, "nextpow2", "x", 1, "numeric, char, or logical");
+    }
 }
 
 Value fftshift(const Value &x, const Value &dim, keel::Allocator *mr)

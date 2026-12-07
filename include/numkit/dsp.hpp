@@ -214,13 +214,15 @@ NUMKIT_DSP_API Value interpft(const Value &x,
 
 /// @brief Smallest integer exponent \f$ p \f$ such that \f$ 2^p \ge |x| \f$, elementwise.
 ///
-/// For each element \f$ x_i \f$, computes \f$ \lceil \log_2 |x_i| \rceil \f$ (mapping \f$ 0 \to 0 \f$,
-/// preserving `NaN` and `+Inf`). Complex inputs use magnitude \f$ |x_i| \f$.
+/// Computes exact binary exponent bounds from IEEE-754 significand/exponent fields (`DOUBLE`,
+/// `SINGLE`, `COMPLEX`) or unsigned magnitude bit widths (8- to 64-bit signed/unsigned integers),
+/// preserving `SINGLE` and integer element classes and promoting `DOUBLE`, `COMPLEX`, `LOGICAL`,
+/// and `CHAR` outputs to `DOUBLE` (`0 -> 0`, `+-Inf -> +Inf`, `NaN -> NaN`).
 ///
-/// @param x   Real or complex numeric/logical scalar or array of any shape.
+/// @param x   Numeric, character, or logical scalar or N-D array of any shape.
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
-/// @return    Same-shape `DOUBLE` array (empty returns empty).
-/// @throws numkit::Error  On non-numeric/non-logical input when scalar extraction fails.
+/// @return    Same-shape array preserving `SINGLE` and integer element classes, or `DOUBLE` otherwise.
+/// @throws numkit::Error  `numkit:nextpow2:inputType` when \p x is not numeric, char, or logical.
 /// @see fft, fftshift
 NUMKIT_DSP_API Value nextpow2(const Value &x, keel::Allocator *mr = nullptr);
 

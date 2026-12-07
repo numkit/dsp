@@ -269,6 +269,51 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_DOUBLE_EQ(np.doubleData()[2], 3.0);
     EXPECT_DOUBLE_EQ(np.doubleData()[3], 4.0);
 
+    // IEEE-754 boundary, subnormals, SINGLE/integer class preservation, CHAR, and error contracts
+    Value edge = makeRealRow(mr, {
+        keel::nextafter(16.0, keel::kInf),
+        keel::nextafter(16.0, 0.0),
+        __builtin_bit_cast(keel::f64, keel::u64{1})
+    });
+    Value npEdge = dsp::nextpow2(edge, mr);
+    EXPECT_DOUBLE_EQ(npEdge.doubleData()[0], 5.0);
+    EXPECT_DOUBLE_EQ(npEdge.doubleData()[1], 4.0);
+    EXPECT_DOUBLE_EQ(npEdge.doubleData()[2], -1074.0);
+
+    Value f32In = Value::matrix(1, 2, ValueType::SINGLE, mr);
+    f32In.singleDataMut()[0] = keel::nextafter(16.0f, keel::kInfF);
+    f32In.singleDataMut()[1] = -5.0f;
+    Value f32Out = dsp::nextpow2(f32In, mr);
+    EXPECT_EQ(f32Out.type(), ValueType::SINGLE);
+    EXPECT_FLOAT_EQ(f32Out.singleData()[0], 5.0f);
+    EXPECT_FLOAT_EQ(f32Out.singleData()[1], 3.0f);
+    EXPECT_EQ(dsp::nextpow2(Value::matrix(0, 0, ValueType::SINGLE, mr), mr).type(), ValueType::SINGLE);
+
+    Value u64In = Value::matrix(1, 1, ValueType::UINT64, mr);
+    u64In.uint64DataMut()[0] = (keel::u64{1} << 53) + 1ULL;
+    Value u64Out = dsp::nextpow2(u64In, mr);
+    EXPECT_EQ(u64Out.type(), ValueType::UINT64);
+    EXPECT_EQ(u64Out.uint64Data()[0], 54ULL);
+
+    Value i8In = Value::matrix(1, 1, ValueType::INT8, mr);
+    i8In.int8DataMut()[0] = keel::Limits<keel::i8>::kMin;
+    Value i8Out = dsp::nextpow2(i8In, mr);
+    EXPECT_EQ(i8Out.type(), ValueType::INT8);
+    EXPECT_EQ(i8Out.int8Data()[0], 7);
+
+    Value i64In = Value::matrix(1, 1, ValueType::INT64, mr);
+    i64In.int64DataMut()[0] = keel::Limits<keel::i64>::kMin;
+    Value i64Out = dsp::nextpow2(i64In, mr);
+    EXPECT_EQ(i64Out.type(), ValueType::INT64);
+    EXPECT_EQ(i64Out.int64Data()[0], 63LL);
+    EXPECT_EQ(dsp::nextpow2(Value::matrix(0, 0, ValueType::INT32, mr), mr).type(), ValueType::INT32);
+
+    Value charOut = dsp::nextpow2(Value::fromString("abc", mr), mr);
+    EXPECT_EQ(charOut.type(), ValueType::DOUBLE);
+    ASSERT_EQ(charOut.numel(), 3u);
+    EXPECT_DOUBLE_EQ(charOut.doubleData()[0], 7.0);
+    EXPECT_THROW(dsp::nextpow2(Value::structure(mr), mr), numkit::Error);
+
     Value odd = makeRealRow(mr, {10.0, 20.0, 30.0, 40.0, 50.0});
     Value sh = dsp::fftshift(odd, Value(), mr);
     Value ush = dsp::ifftshift(sh, Value(), mr);

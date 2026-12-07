@@ -23,20 +23,6 @@ namespace numkit::dsp {
 
 namespace {
 
-stem::signal::XcorrScale parseScaleOpt(const Value &v, const char *fn)
-{
-    if (v.isUnset() || v.isEmpty())
-        return stem::signal::XcorrScale::None;
-    keel::String opt = v.toString();
-    opt.to_ascii_lower_in_place();
-    if (opt.empty() || opt == "none") return stem::signal::XcorrScale::None;
-    if (opt == "biased") return stem::signal::XcorrScale::Biased;
-    if (opt == "unbiased") return stem::signal::XcorrScale::Unbiased;
-    if (opt == "coeff" || opt == "normalized") return stem::signal::XcorrScale::Coeff;
-    throw Error(keel::format("{}: scaleopt must be 'none', 'biased', 'unbiased', or 'coeff'", fn),
-                0, 0, fn, "", keel::format("numkit:{}:badScaleopt", fn));
-}
-
 struct CorrArgs {
     const Value *yPtr;
     keel::i32 maxlag;
@@ -46,33 +32,37 @@ struct CorrArgs {
 CorrArgs parseCorrArgs(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
                        const char *fn)
 {
-    CorrArgs out{ &x, -1, stem::signal::XcorrScale::None };
-    const Value *trailing[3] = { &arg2, &arg3, &arg4 };
-    keel::usize startIdx = 0;
+    static constexpr argcheck::EnumChoice<stem::signal::XcorrScale> kScaleChoices[] = {
+        {"none", stem::signal::XcorrScale::None},
+        {"biased", stem::signal::XcorrScale::Biased},
+        {"unbiased", stem::signal::XcorrScale::Unbiased},
+        {"coeff", stem::signal::XcorrScale::Coeff},
+        {"normalized", stem::signal::XcorrScale::Coeff},
+    };
 
-    if (!arg2.isUnset() && !arg2.isEmpty()) {
-        if (arg2.isChar() || arg2.isString()) {
-            out.scale = parseScaleOpt(arg2, fn);
-        } else if (arg2.numel() == 1) {
-            out.maxlag = keel::abs(argcheck::expectedInteger(
-                argcheck::expectedReal(arg2, 2, "maxlag", fn), 2, "maxlag", fn));
-        } else {
-            out.yPtr = &arg2;
-        }
-        startIdx = 1;
-    }
+    CorrArgs out{&x, -1, stem::signal::XcorrScale::None};
+    argcheck::SlotParser slots(fn, 2u, arg2, arg3, arg4);
+    slots.consumeTrailingEnum(out.scale, kScaleChoices, "scaleopt", "badScaleopt", false);
 
-    for (keel::usize i = startIdx; i < 3; ++i) {
-        const Value &v = *trailing[i];
-        if (v.isUnset() || v.isEmpty()) continue;
-        if (v.isChar() || v.isString()) {
-            out.scale = parseScaleOpt(v, fn);
-        } else {
-            const keel::i32 argPos = keel::as<keel::i32>(i) + 2;
-            out.maxlag = keel::abs(argcheck::expectedInteger(
-                argcheck::expectedReal(v, argPos, "maxlag", fn), argPos, "maxlag", fn));
+    auto parseLag = [&](const Value &v, keel::i32 pos) {
+        return keel::abs(argcheck::expectedInteger(
+            argcheck::expectedReal(v, pos, "maxlag", fn), pos, "maxlag", fn));
+    };
+
+    if (slots.remaining() >= 2u) {
+        if (const Value *y = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true))
+            out.yPtr = y;
+        if (const Value *lag = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true))
+            out.maxlag = parseLag(*lag, slots.argPos(slots.pos() - 1u));
+    } else if (slots.remaining() == 1u) {
+        if (const Value *a = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true)) {
+            if (a->numel() == 1u)
+                out.maxlag = parseLag(*a, slots.argPos(slots.pos() - 1u));
+            else
+                out.yPtr = a;
         }
     }
+    slots.expectEnd();
     return out;
 }
 

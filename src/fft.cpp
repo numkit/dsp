@@ -207,32 +207,16 @@ Value fft(const Value &x, const Value &n, const Value &dim, keel::Allocator *mr)
 Value ifft(const Value &X, const Value &arg2, const Value &arg3, const Value &arg4,
            keel::Allocator *mr)
 {
-    const Value *slots[3] = { &arg2, &arg3, &arg4 };
-    keel::i32 last = -1;
-    for (keel::i32 i = 0; i < 3; ++i) {
-        if (!slots[i]->isUnset()) last = i;
-    }
-
     bool symmetric = false;
-    if (last >= 0 && (slots[last]->isChar() || slots[last]->isString())) {
-        symmetric = detail::parseSymmetricOption(*slots[last], "ifft");
-        slots[last] = nullptr;
-    } else if (!arg4.isUnset()) {
-        throw Error("ifft: fourth argument must be 'symmetric' or 'nonsymmetric'",
-                    0, 0, "ifft", "", "numkit:ifft:badOption");
-    }
-
-    const Value *nValPtr = (slots[0] && !slots[0]->isUnset()) ? slots[0] : nullptr;
-    const Value *dimValPtr = (slots[1] && !slots[1]->isUnset()) ? slots[1] : nullptr;
-
     keel::i32 nVal = -1;
     keel::i32 dimVal = 0;
-    if (nValPtr && !nValPtr->isEmpty()) {
-        nVal = argcheck::expectedInteger(
-            argcheck::expectedReal(*nValPtr, 2, "n", "ifft"), 2, "n", "ifft");
-    }
-    if (dimValPtr)
-        dimVal = argcheck::dimArg(*dimValPtr, "ifft");
+
+    argcheck::SlotParser slots("ifft", 2u, arg2, arg3, arg4);
+    slots.consumeTrailingEnum(symmetric, detail::kSymmetricChoices, "symflag", "badOption", false);
+    slots.optionalInt(nVal, "n");
+    if (const Value *dimPtr = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/false))
+        dimVal = argcheck::dimArg(*dimPtr, "ifft");
+    slots.expectEnd("badOption");
 
     const keel::i32 maxDim = keel::max<keel::i32>(3, X.dims().ndim());
     if (dimVal < 0 || dimVal > maxDim || dimVal > Dims::kMaxRank)

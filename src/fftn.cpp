@@ -128,38 +128,19 @@ Value fft2(const Value &X, const Value &m, const Value &n, keel::Allocator *mr)
 Value ifft2(const Value &X, const Value &arg2, const Value &arg3, const Value &arg4,
             keel::Allocator *mr)
 {
-    const Value *slots[3] = { &arg2, &arg3, &arg4 };
-    keel::i32 last = -1;
-    for (keel::i32 i = 0; i < 3; ++i) {
-        if (!slots[i]->isUnset()) last = i;
-    }
-
     bool symmetric = false;
-    if (last >= 0 && (slots[last]->isChar() || slots[last]->isString())) {
-        symmetric = detail::parseSymmetricOption(*slots[last], "ifft2");
-        slots[last] = nullptr;
-    } else if (!arg4.isUnset()) {
-        throw Error("ifft2: fourth argument must be 'symmetric' or 'nonsymmetric'",
-                    0, 0, "ifft2", "", "numkit:ifft2:badOption");
-    }
+    keel::i32 mVal = -1, nVal = -1;
 
-    const Value *mPtr = (slots[0] && !slots[0]->isUnset()) ? slots[0] : nullptr;
-    const Value *nPtr = (slots[1] && !slots[1]->isUnset()) ? slots[1] : nullptr;
-
-    if ((mPtr != nullptr) != (nPtr != nullptr)) {
+    argcheck::SlotParser slots("ifft2", 2u, arg2, arg3, arg4);
+    slots.consumeTrailingEnum(symmetric, detail::kSymmetricChoices, "symflag", "badOption", false);
+    const bool hasM = slots.hasMore() && !slots.peek().isUnset();
+    if (hasM != (slots.remaining() >= 2u)) {
         throw Error("ifft2: requires 1 or 3 numeric arguments (got 2 — specify both m and n)",
                     0, 0, "ifft2", "", "numkit:ifft2:nargin");
     }
-
-    keel::i32 mVal = -1, nVal = -1;
-    if (mPtr && !mPtr->isEmpty()) {
-        mVal = argcheck::expectedInteger(
-            argcheck::expectedReal(*mPtr, 2, "m", "ifft2"), 2, "m", "ifft2");
-    }
-    if (nPtr && !nPtr->isEmpty()) {
-        nVal = argcheck::expectedInteger(
-            argcheck::expectedReal(*nPtr, 3, "n", "ifft2"), 3, "n", "ifft2");
-    }
+    slots.optionalInt(mVal, "m");
+    slots.optionalInt(nVal, "n");
+    slots.expectEnd("badOption");
 
     if (symmetric) {
         if (mVal > 0 || nVal > 0) {
@@ -183,19 +164,15 @@ Value fftn(const Value &X, const Value &sz, keel::Allocator *mr)
 
 Value ifftn(const Value &X, const Value &sz, const Value &symflag, keel::Allocator *mr)
 {
-    const Value *szPtr = sz.isUnset() ? nullptr : &sz;
     bool symmetric = false;
-    if (!symflag.isUnset() && (symflag.isChar() || symflag.isString())) {
-        symmetric = detail::parseSymmetricOption(symflag, "ifftn");
-    } else if (szPtr && (szPtr->isChar() || szPtr->isString())) {
-        symmetric = detail::parseSymmetricOption(*szPtr, "ifftn");
-        szPtr = nullptr;
-    }
+    argcheck::SlotParser slots("ifftn", 2u, sz, symflag);
+    slots.consumeTrailingEnum(symmetric, detail::kSymmetricChoices, "symflag", "badOption", false);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::usize> szVec(scratch.allocator());
-    if (szPtr && !szPtr->isEmpty())
+    if (const Value *szPtr = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/true))
         extractSizeArg(*szPtr, "ifftn", "numkit:ifftn:badSize", szVec, scratch.allocator());
+    slots.expectEnd("badOption");
 
     Value out = fftnImpl(X, szVec.as_ref(), /*dir=*/-1, "ifftn", "numkit:ifftn:badSize", mr);
     if (symmetric && out.isComplex()) {

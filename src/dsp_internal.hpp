@@ -14,6 +14,7 @@
 #include <keel/string.h>
 #include <stem/signal.h>
 
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
@@ -110,17 +111,10 @@ inline keel::c64 parseScalarComplexArg(const Value &v, keel::i32 argNum,
     return scalarToComplex(v);
 }
 
-inline bool parseSymmetricOption(const Value &v, const char *fn)
-{
-    keel::String raw = v.toString();
-    keel::String flag = raw.clone();
-    flag.to_ascii_lower_in_place();
-    if (flag == "symmetric") return true;
-    if (flag == "nonsymmetric") return false;
-    throw Error(keel::format("{}: unknown option '{}' (expected 'symmetric' or 'nonsymmetric')",
-                             fn, raw),
-                0, 0, fn, "", keel::format("numkit:{}:badOption", fn));
-}
+inline constexpr argcheck::EnumChoice<bool> kSymmetricChoices[] = {
+    {"symmetric", true},
+    {"nonsymmetric", false},
+};
 
 Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr);
 void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::Allocator *mr);

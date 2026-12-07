@@ -15,7 +15,6 @@
 #include <stem/signal.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/ops/helpers.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
@@ -24,31 +23,6 @@
 namespace numkit::dsp {
 
 namespace {
-
-template <typename IntT>
-Value nextpow2Typed(const Value &x, const IntT *src, IntT *(Value::*mutFn)(), keel::Allocator *mr)
-{
-    const keel::usize n = x.numel();
-    if (n == 0u) return ops::createLike(x, x.type(), mr);
-    Value out = ops::createLikeUninit(x, x.type(), mr);
-    keel::vmath::next_pow2_exp(src, (out.*mutFn)(), n);
-    return out;
-}
-
-template <typename Elem>
-void runShiftByElemSize(const Value &src, Value &dst, keel::ArrayRef<keel::usize> dims,
-                        keel::i32 dim, bool inverse, keel::Allocator *mr)
-{
-    const keel::usize n = src.numel();
-    const keel::ArrayRef<Elem> sRef(static_cast<const Elem *>(src.rawData()), n);
-    const keel::MutArrayRef<Elem> dRef(static_cast<Elem *>(dst.rawDataMut()), n);
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::Error err = (dim == 0)
-        ? keel::fft::fftshift_nd_col_major<Elem>(sRef, dims, inverse, dRef, scratch.allocator())
-        : keel::fft::fftshift_axis_nd_col_major<Elem>(
-              sRef, dims, keel::as<keel::usize>(dim - 1), inverse, dRef);
-    (void)err;
-}
 
 Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocator *mr)
 {
@@ -66,21 +40,15 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
     d.toPaddedArray(keel::MutArrayRef<keel::usize>(dimsArr, keel::as<keel::usize>(nd)), 1u);
     const keel::ArrayRef<keel::usize> dimsRef(dimsArr, keel::as<keel::usize>(nd));
 
-    Value out = ops::createLikeUninit(x, x.type(), mr);
-    if (x.isComplex() && x.isSingleComplex()) {
-        out.setSingleComplex(true);
-    }
-
-    const keel::usize es = elementSize(x.type());
-    switch (es) {
-    case 1u:  runShiftByElemSize<keel::u8>(x, out, dimsRef, dim, inverse, mr);  break;
-    case 2u:  runShiftByElemSize<keel::u16>(x, out, dimsRef, dim, inverse, mr); break;
-    case 4u:  runShiftByElemSize<keel::u32>(x, out, dimsRef, dim, inverse, mr); break;
-    case 8u:  runShiftByElemSize<keel::u64>(x, out, dimsRef, dim, inverse, mr); break;
-    case 16u: runShiftByElemSize<keel::c64>(x, out, dimsRef, dim, inverse, mr); break;
-    default:  return x;
-    }
-    return out;
+    return Value::transformByElemWidth(x, mr, [&]<class Elem>(keel::ArrayRef<Elem> sRef,
+                                                             keel::MutArrayRef<Elem> dRef) {
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        const keel::Error err = (dim == 0)
+            ? keel::fft::fftshift_nd_col_major<Elem>(sRef, dimsRef, inverse, dRef, scratch.allocator())
+            : keel::fft::fftshift_axis_nd_col_major<Elem>(
+                  sRef, dimsRef, keel::as<keel::usize>(dim - 1), inverse, dRef);
+        (void)err;
+    });
 }
 
 } // namespace
@@ -127,10 +95,10 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
     const Dims outShape = d.withDim(0, M);
     const keel::usize nCols = (R > 0u) ? (x.numel() / R) : 0u;
     if (nCols == 0u) {
-        return ops::createForDims(outShape, ValueType::COMPLEX, mr);
+        return Value::forDims(outShape, ValueType::COMPLEX, mr);
     }
 
-    Value out = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
+    Value out = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
     const keel::MutMatRef<keel::c64> outMat({out.complexDataMut(), M * nCols}, M, nCols);
     if (x.isComplex()) {
         (void)stem::signal::czt_batch(
@@ -166,10 +134,10 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
     const keel::usize mLen = inDims[useDim - 1];
     if (mLen == 0u || nOut == mLen) return x;
     const Dims outShape = d.withDim(useDim - 1, nOut);
-    if (x.numel() == 0u) return ops::createForDims(outShape, ValueType::DOUBLE, mr);
+    if (x.numel() == 0u) return Value::forDims(outShape, ValueType::DOUBLE, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    Value Y = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
+    Value Y = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
     (void)stem::signal::interpft_nd(
         x.viewComplex(scratch),
         keel::ArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)),
@@ -182,52 +150,33 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
 
 Value nextpow2(const Value &x, keel::Allocator *mr)
 {
-    const keel::usize n = x.numel();
+    Value out;
+    if (Value::tryTransformSameRealNumeric(x, out, mr,
+            [](const auto *src, auto *dst, keel::usize len) {
+                keel::vmath::next_pow2_exp(src, dst, len);
+            })) {
+        return out;
+    }
     switch (x.type()) {
     case ValueType::EMPTY:
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
-    case ValueType::DOUBLE: {
-        if (n == 0u) return ops::createLike(x, ValueType::DOUBLE, mr);
-        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
-        keel::vmath::next_pow2_exp(x.doubleData(), out.doubleDataMut(), n);
-        return out;
-    }
-    case ValueType::SINGLE: {
-        if (n == 0u) return ops::createLike(x, ValueType::SINGLE, mr);
-        Value out = ops::createLikeUninit(x, ValueType::SINGLE, mr);
-        keel::vmath::next_pow2_exp(x.singleData(), out.singleDataMut(), n);
-        return out;
-    }
-    case ValueType::COMPLEX: {
+    case ValueType::COMPLEX:
         if (x.isSingleComplex()) {
-            if (n == 0u) return ops::createLike(x, ValueType::SINGLE, mr);
-            Value out = ops::createLikeUninit(x, ValueType::SINGLE, mr);
-            keel::vmath::next_pow2_exp_c64_to_f32(x.complexData(), out.singleDataMut(), n);
-            return out;
+            return Value::transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
+                keel::vmath::next_pow2_exp_c64_to_f32(x.complexData(), dst, len);
+            });
         }
-        if (n == 0u) return ops::createLike(x, ValueType::DOUBLE, mr);
-        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
-        keel::vmath::next_pow2_exp(x.complexData(), out.doubleDataMut(), n);
-        return out;
-    }
+        return Value::transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
+            keel::vmath::next_pow2_exp(x.complexData(), dst, len);
+        });
     case ValueType::LOGICAL:
-        return ops::createLike(x, ValueType::DOUBLE, mr);
-    case ValueType::CHAR: {
-        if (n == 0u) return ops::createLike(x, ValueType::DOUBLE, mr);
-        Value out = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
-        keel::f64 *dst = out.doubleDataMut();
-        keel::vmath::convert<keel::u8, keel::f64>(reinterpret_cast<const keel::u8 *>(x.charData()), dst, n);
-        keel::vmath::next_pow2_exp(dst, dst, n);
-        return out;
-    }
-    case ValueType::INT8:   return nextpow2Typed(x, x.int8Data(),   &Value::int8DataMut,   mr);
-    case ValueType::INT16:  return nextpow2Typed(x, x.int16Data(),  &Value::int16DataMut,  mr);
-    case ValueType::INT32:  return nextpow2Typed(x, x.int32Data(),  &Value::int32DataMut,  mr);
-    case ValueType::INT64:  return nextpow2Typed(x, x.int64Data(),  &Value::int64DataMut,  mr);
-    case ValueType::UINT8:  return nextpow2Typed(x, x.uint8Data(),  &Value::uint8DataMut,  mr);
-    case ValueType::UINT16: return nextpow2Typed(x, x.uint16Data(), &Value::uint16DataMut, mr);
-    case ValueType::UINT32: return nextpow2Typed(x, x.uint32Data(), &Value::uint32DataMut, mr);
-    case ValueType::UINT64: return nextpow2Typed(x, x.uint64Data(), &Value::uint64DataMut, mr);
+        return Value::like(x, ValueType::DOUBLE, mr);
+    case ValueType::CHAR:
+        return Value::transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
+            keel::vmath::convert<keel::u8, keel::f64>(
+                reinterpret_cast<const keel::u8 *>(x.charData()), dst, len);
+            keel::vmath::next_pow2_exp(dst, dst, len);
+        });
     default:
         argcheck::require(x, "nextpow2", "x", 1, argcheck::kNumericLogicalChar);
         return Value();

@@ -32,7 +32,7 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     argcheck::requireNumericOrLogical(b, "filter", "b", 1, argcheck::Attr::None, fv);
     argcheck::requireNumericOrLogical(a, "filter", "a", 2, argcheck::Attr::None, fv);
     argcheck::requireNumericOrLogical(x, "filter", "x", 3, argcheck::Attr::None, fv);
-    const bool hasZi = (!zi.isUnset() && !zi.isEmpty() && !zi.isChar() && !zi.isString());
+    const bool hasZi = (!zi.isUnset() && !zi.isEmpty() && !zi.isText());
     if (hasZi)
         argcheck::requireNumericOrLogical(zi, "filter", "zi", 4, argcheck::Attr::None, fv);
 

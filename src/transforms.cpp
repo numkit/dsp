@@ -76,10 +76,10 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
 
     const keel::usize M = keel::as<keel::usize>(mVal);
     const auto &d = x.dims();
-    const keel::usize R = d.rows(), C = d.cols();
+    const keel::usize R = d.rows();
     keel::ArenaTemp arena = keel::get_scratch(mr);
 
-    if ((R == 1u || C == 1u) && !d.is3D()) {
+    if (d.isVector()) {
         const keel::usize N = x.numel();
         Value out = (R == 1u) ? Value::matrixUninit(1, M, ValueType::COMPLEX, mr)
                               : Value::matrixUninit(M, 1, ValueType::COMPLEX, mr);

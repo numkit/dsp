@@ -165,7 +165,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
 Value conv2(const Value &arg1, const Value &arg2, const Value &arg3, const Value &arg4,
             keel::Allocator *mr)
 {
-    if (!arg3.isUnset() && !arg3.isEmpty() && !(arg3.isChar() || arg3.isString())) {
+    if (!arg3.isUnset() && !arg3.isEmpty() && !arg3.isText()) {
         if ((!arg1.isEmpty() && !arg1.dims().isVector()) ||
             (!arg2.isEmpty() && !arg2.dims().isVector())) {
             throw Error("conv2: first two arguments u and v must be vectors in separable form conv2(u, v, A)",

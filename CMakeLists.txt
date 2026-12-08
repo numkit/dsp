@@ -51,7 +51,7 @@ if(NOT TARGET keel::fft)
     FetchContent_Declare(
         keel_fft
         GIT_REPOSITORY https://github.com/keelcpp/fft.git
-        GIT_TAG        f4875864b6bf0589da025be3d5bf5ae9f1915f81
+        GIT_TAG        e35e34a6ea2f180c872f61ea5ae856d0efdbe84a
     )
     FetchContent_MakeAvailable(keel_fft)
 endif()
@@ -70,7 +70,7 @@ if(NOT TARGET stem::signal)
     FetchContent_Declare(
         stem_signal
         GIT_REPOSITORY https://github.com/stemcpp/signal.git
-        GIT_TAG        cbf59fc247721672f0fd5a0723c7599245e59c82
+        GIT_TAG        6c9c9a65be6de932dfdb2c5a5245fd4b955c62d2
     )
     FetchContent_MakeAvailable(stem_signal)
 endif()

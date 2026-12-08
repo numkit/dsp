@@ -104,7 +104,6 @@ target_link_libraries(numkit_dsp
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_dsp PUBLIC NUMKIT_WITH_SIMD=1)
-    target_link_libraries(numkit_dsp PRIVATE hwy hwy_contrib)
 endif()
 
 if(MSVC)
@@ -130,9 +129,6 @@ if(NUMKIT_DSP_BUILD_TESTS AND NUMKIT_BUILD_TESTS)
 
     add_executable(numkit_dsp_test tests/cpp_api_test.cpp)
     target_link_libraries(numkit_dsp_test PRIVATE numkit_dsp numkit_sys GTest::gtest_main)
-    if(NUMKIT_WITH_SIMD)
-        target_link_libraries(numkit_dsp_test PRIVATE hwy hwy_contrib)
-    endif()
     if(MSVC)
         target_compile_options(numkit_dsp_test PRIVATE /W4 /MP /bigobj)
     endif()

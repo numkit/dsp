@@ -15,7 +15,7 @@
 #include <stem/signal.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/ops/coercions.hpp>
+#include <numkit/sys/coercions.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
@@ -27,7 +27,7 @@ namespace {
 Value promoteIfNonDoubleReal(const Value &v, keel::Allocator *mr)
 {
     if (!v.isComplex() && (v.isLogical() || isIntegerType(v.type()) || v.type() == ValueType::SINGLE))
-        return ops::toDoubleArray(v, mr);
+        return sys::toDoubleArray(v, mr);
     return Value();
 }
 
@@ -88,7 +88,7 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
             keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
             scratch.allocator());
     }
-    return ops::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator *mr)
@@ -130,8 +130,8 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
 
     const keel::i32 da = a.dims().ndim(), db = b.dims().ndim();
     const keel::i32 nd = keel::max(da, db);
-    if (nd <= 1) return ops::narrowDoubleToSingleIf(conv(a, b, shape, mr), wantSingle, mr);
-    if (nd == 2) return ops::narrowDoubleToSingleIf(conv2(a, b, shape, Value(), mr), wantSingle, mr);
+    if (nd <= 1) return sys::narrowDoubleToSingleIf(conv(a, b, shape, mr), wantSingle, mr);
+    if (nd == 2) return sys::narrowDoubleToSingleIf(conv2(a, b, shape, Value(), mr), wantSingle, mr);
 
     if (nd == 3) {
         const keel::usize M = a.dims().rows(), N = a.dims().cols();
@@ -155,7 +155,7 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
             keel::VolRef<keel::f64>({a.doubleData(), M * N * Mp}, M, N, Mp),
             keel::VolRef<keel::f64>({b.doubleData(), P * Q * Pp}, P, Q, Pp), sh,
             keel::MutVolRef<keel::f64>({outV.doubleDataMut(), dstR * dstC * dstP}, dstR, dstC, dstP));
-        return ops::narrowDoubleToSingleIf(outV, wantSingle, mr);
+        return sys::narrowDoubleToSingleIf(outV, wantSingle, mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -174,7 +174,7 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
         {a.doubleData(), a.numel()}, sa.as_ref(),
         {b.doubleData(), b.numel()}, sb.as_ref(), sh,
         {outV.doubleDataMut(), outV.numel()}, scratch.allocator());
-    return ops::narrowDoubleToSingleIf(outV, wantSingle, mr);
+    return sys::narrowDoubleToSingleIf(outV, wantSingle, mr);
 }
 
 } // namespace numkit::dsp

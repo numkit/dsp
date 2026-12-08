@@ -16,12 +16,12 @@
 #include <keel/vmath.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/ops/coercions.hpp>
-#include <numkit/ops/helpers.hpp>
-#include <numkit/ops/parallel_for.hpp>
+#include <numkit/sys/coercions.hpp>
+#include <numkit/sys/parallel_for.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::dsp {
 
@@ -30,12 +30,12 @@ namespace detail {
 Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr)
 {
     const keel::usize total = result.numel();
-    if (total == 0u) return ops::createLikeUninit(result, ValueType::DOUBLE, mr);
+    if (total == 0u) return numkit::createLikeUninit(result, ValueType::DOUBLE, mr);
     const keel::c64 *srcCx = result.complexData();
     if (keel::vmath::max_abs_imag(srcCx, total) > 1e-10)
         return keel::move(result);
 
-    Value realOut = ops::createLikeUninit(result, ValueType::DOUBLE, mr);
+    Value realOut = numkit::createLikeUninit(result, ValueType::DOUBLE, mr);
     keel::f64 *dstRe = realOut.doubleDataMut();
     numkit::detail::parallel_for(total, 65536u,
         [=](keel::usize beg, keel::usize end) {
@@ -76,7 +76,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
 {
     Value xPromoted;
     const bool needsPromote = (x_in.type() != ValueType::DOUBLE && !x_in.isComplex());
-    if (needsPromote) xPromoted = ops::toDoubleArray(x_in, mr);
+    if (needsPromote) xPromoted = sys::toDoubleArray(x_in, mr);
     const Value &x = needsPromote ? xPromoted : x_in;
     const auto &d = x.dims();
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
@@ -93,9 +93,9 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     const Dims outShape = d.withDim(dim - 1, outAxisLen);
 
     if (x.numel() == 0u || outShape.numel() == 0u)
-        return ops::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
+        return numkit::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
 
-    Value result = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
+    Value result = numkit::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
     const auto layoutRes = keel::fft::FftBatchLayout::from_col_major(
         keel::ArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)),
         keel::as<keel::usize>(dim - 1), outAxisLen, outAxisLen);

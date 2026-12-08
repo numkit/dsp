@@ -17,11 +17,11 @@
 #include <keel/vmath.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/ops/coercions.hpp>
-#include <numkit/ops/helpers.hpp>
+#include <numkit/sys/coercions.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::dsp {
 
@@ -80,7 +80,7 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
 
     Value xPromoted;
     const bool needsPromote = (X.type() != ValueType::DOUBLE && !X.isComplex());
-    if (needsPromote) xPromoted = ops::toDoubleArray(X, mr);
+    if (needsPromote) xPromoted = sys::toDoubleArray(X, mr);
     const Value &x = needsPromote ? xPromoted : X;
 
     const keel::i32 rank = x.dims().ndim();
@@ -91,10 +91,10 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
     outShape.toPaddedArray(keel::MutArrayRef<keel::usize>(outDims, keel::as<keel::usize>(rank)), 1u);
 
     if (x.numel() == 0u || outShape.numel() == 0u) {
-        return ops::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
+        return numkit::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
     }
 
-    Value Y = ops::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
+    Value Y = numkit::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
     const auto kdir = (dir == +1) ? keel::fft::FftDirection::Forward
                                   : keel::fft::FftDirection::Inverse;
     const keel::ArrayRef<keel::usize> inDimsRef(inDims, keel::as<keel::usize>(rank));
@@ -187,7 +187,7 @@ Value ifftn(const Value &X, const Value &sz, const Value &symflag, keel::Allocat
 
     Value out = fftnImpl(X, szVec.as_ref(), /*dir=*/-1, "ifftn", "numkit:ifftn:badSize", mr);
     if (symmetric && out.isComplex()) {
-        Value re = ops::createLikeUninit(out, ValueType::DOUBLE, mr);
+        Value re = numkit::createLikeUninit(out, ValueType::DOUBLE, mr);
         keel::vmath::real(out.complexData(), re.doubleDataMut(), out.numel());
         return re;
     }

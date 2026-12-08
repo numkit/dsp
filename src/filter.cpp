@@ -15,10 +15,10 @@
 #include <stem/signal.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/ops/helpers.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 #include <numkit/value/value_type.hpp>
 
 namespace numkit::dsp {
@@ -70,8 +70,8 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     const keel::usize zfCols = (nSig > 0) ? nSig : 1;
     const bool wantZf = (outs.size() > 1u);
     if (isCplx) {
-        Value rc = (nx > 0u) ? ops::createLikeUninit(x, ValueType::COMPLEX, mr)
-                             : ops::createLike(x, ValueType::COMPLEX, mr);
+        Value rc = (nx > 0u) ? numkit::createLikeUninit(x, ValueType::COMPLEX, mr)
+                             : numkit::createLike(x, ValueType::COMPLEX, mr);
         Value zfv = wantZf
             ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::COMPLEX, mr)
                                               : Value::matrix(stateLen, zfCols, ValueType::COMPLEX, mr))
@@ -91,8 +91,8 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
         return;
     }
 
-    Value r = (nx > 0u) ? ops::createLikeUninit(x, ValueType::DOUBLE, mr)
-                        : ops::createLike(x, ValueType::DOUBLE, mr);
+    Value r = (nx > 0u) ? numkit::createLikeUninit(x, ValueType::DOUBLE, mr)
+                        : numkit::createLike(x, ValueType::DOUBLE, mr);
     Value zfv = wantZf
         ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::DOUBLE, mr)
                                           : Value::matrix(stateLen, zfCols, ValueType::DOUBLE, mr))
@@ -145,7 +145,7 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
     if (av.empty() || av[0] == 0.0)
         throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
 
-    Value r = ops::createLikeUninit(x, ValueType::DOUBLE, mr);
+    Value r = numkit::createLikeUninit(x, ValueType::DOUBLE, mr);
     if (xv.empty()) return r;
 
     const keel::Error err = stem::signal::filtfilt(

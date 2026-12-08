@@ -10,19 +10,6 @@ option(NUMKIT_DSP_BUILD_TESTS "Build numkit_dsp C++ unit tests" ON)
 
 include(FetchContent)
 
-if(NOT TARGET numkit_ops)
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../ops/CMakeLists.txt")
-        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../ops" _deps/numkit_ops)
-    else()
-        FetchContent_Declare(
-            numkit_ops
-            GIT_REPOSITORY https://github.com/numkit/ops.git
-            GIT_TAG main
-        )
-        FetchContent_MakeAvailable(numkit_ops)
-    endif()
-endif()
-
 if(NOT TARGET numkit_sys)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../sys/CMakeLists.txt")
         add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../sys" _deps/numkit_sys)
@@ -98,7 +85,7 @@ target_include_directories(numkit_dsp
 )
 
 target_link_libraries(numkit_dsp
-    PUBLIC  numkit_value numkit_ops stem::signal
+    PUBLIC  numkit_value stem::signal
     PRIVATE numkit_sys keel::fft
 )
 

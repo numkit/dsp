@@ -16,9 +16,12 @@
 #include <keel/vmath.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/sys/coercions.hpp>
-#include <numkit/sys/parallel_for.hpp>
+#if defined(NUMKIT_WITH_THREADS)
+#include <keel/thread_pool.h>
+#endif
 #include <numkit/value/argcheck.hpp>
+#include <numkit/value/broadcast.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_factory.hpp>
@@ -37,10 +40,14 @@ Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr)
 
     Value realOut = numkit::createLikeUninit(result, ValueType::DOUBLE, mr);
     keel::f64 *dstRe = realOut.doubleDataMut();
-    numkit::detail::parallel_for(total, 65536u,
+#if defined(NUMKIT_WITH_THREADS)
+    keel::parallel_for(total, 65536u,
         [=](keel::usize beg, keel::usize end) {
             keel::vmath::real(srcCx + beg, dstRe + beg, end - beg);
-        }, numkit::detail::kElementwiseMaxWorkers);
+        }, numkit::kElementwiseMaxWorkers);
+#else
+    keel::vmath::real(srcCx, dstRe, total);
+#endif
     return realOut;
 }
 
@@ -76,7 +83,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
 {
     const bool wantSingle = preserveSingle
         && (x_in.type() == ValueType::SINGLE || x_in.type() == ValueType::COMPLEX_SINGLE);
-    const Value x = sys::widenToFloat64(x_in, mr);
+    const Value x = numkit::widenToFloat64(x_in, mr);
     const auto &d = x.dims();
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
 
@@ -126,10 +133,14 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
             const keel::f64 invN = 1.0 / keel::as<keel::f64>(outAxisLen);
             keel::c64 *out = result.complexDataMut();
             const keel::usize total = result.numel();
-            numkit::detail::parallel_for(total, 65536u,
+#if defined(NUMKIT_WITH_THREADS)
+            keel::parallel_for(total, 65536u,
                 [=](keel::usize beg, keel::usize end) {
                     keel::vmath::conj_scale(out + beg, invN, out + beg, end - beg);
-                }, numkit::detail::kElementwiseMaxWorkers);
+                }, numkit::kElementwiseMaxWorkers);
+#else
+            keel::vmath::conj_scale(out, invN, out, total);
+#endif
         }
     }
     if (!fftErr.is_ok())
@@ -138,7 +149,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     Value out = (dir == -1 && downgradeReal)
         ? downgradeComplexIfAllReal(keel::move(result), mr)
         : keel::move(result);
-    return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
@@ -164,7 +175,7 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
     Value Xh = Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr);
     if (Xh.numel() == 0u) {
         Value emptyOut = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
-        return sys::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
+        return numkit::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -174,10 +185,10 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
         keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel()));
 
     Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
-    if (!Y.isComplex()) return sys::narrowDoubleToSingleIf(Y, wantSingle, mr);
+    if (!Y.isComplex()) return numkit::narrowDoubleToSingleIf(Y, wantSingle, mr);
     Value re = Value::matrixUninit(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
     keel::vmath::real(Y.complexData(), re.doubleDataMut(), Y.numel());
-    return sys::narrowDoubleToSingleIf(re, wantSingle, mr);
+    return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
 } // namespace detail

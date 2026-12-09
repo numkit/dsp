@@ -12,7 +12,7 @@
 #include <stem/signal.h>
 
 #include <numkit/dsp.hpp>
-#include <numkit/sys/coercions.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
@@ -61,7 +61,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
                 keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
                 scratch.allocator());
         }
-        return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -72,7 +72,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
             keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
             scratch.allocator());
     }
-    return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const Value &shapeVal,
@@ -107,7 +107,7 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
                 keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
                 scratch.allocator());
         }
-        return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -118,7 +118,7 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
             keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
             scratch.allocator());
     }
-    return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 } // namespace
@@ -149,7 +149,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
                 u.viewComplex(scratch), v.viewComplex(scratch), sh,
                 {rc.complexDataMut(), outLen}, scratch.allocator());
         }
-        return sys::narrowDoubleToSingleIf(rc, wantSingle, mr);
+        return numkit::narrowDoubleToSingleIf(rc, wantSingle, mr);
     }
 
     Value r = (outLen > 0u)
@@ -162,7 +162,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
             u.viewDouble(scratch), v.viewDouble(scratch), sh,
             {r.doubleDataMut(), outLen}, scratch.allocator());
     }
-    return sys::narrowDoubleToSingleIf(r, wantSingle, mr);
+    return numkit::narrowDoubleToSingleIf(r, wantSingle, mr);
 }
 
 Value conv2(const Value &arg1, const Value &arg2, const Value &arg3, const Value &arg4,

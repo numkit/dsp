@@ -160,12 +160,11 @@ Value nextpow2(const Value &x, keel::Allocator *mr)
     switch (x.type()) {
     case ValueType::EMPTY:
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
+    case ValueType::COMPLEX_SINGLE:
+        return Value::transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
+            keel::vmath::next_pow2_exp<keel::c32>(x.complexSingleData(), dst, len);
+        });
     case ValueType::COMPLEX:
-        if (x.isSingleComplex()) {
-            return Value::transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
-                keel::vmath::next_pow2_exp_c64_to_f32(x.complexData(), dst, len);
-            });
-        }
         return Value::transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
             keel::vmath::next_pow2_exp(x.complexData(), dst, len);
         });

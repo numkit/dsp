@@ -341,10 +341,9 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_DOUBLE_EQ(cxPow.doubleData()[0], 3.0);
     EXPECT_DOUBLE_EQ(cxPow.doubleData()[1], 4.0);
 
-    Value scxIn = Value::complexMatrix(1, 2, mr);
-    scxIn.setSingleComplex(true);
-    scxIn.complexDataMut()[0] = keel::c64(3.0, 4.0);
-    scxIn.complexDataMut()[1] = keel::c64(-5.0, 0.0);
+    Value scxIn = Value::complexSingleMatrix(1, 2, mr);
+    scxIn.complexSingleDataMut()[0] = keel::c32(3.0f, 4.0f);
+    scxIn.complexSingleDataMut()[1] = keel::c32(-5.0f, 0.0f);
     Value scxPow = dsp::nextpow2(scxIn, mr);
     EXPECT_EQ(scxPow.type(), ValueType::SINGLE);
     EXPECT_FLOAT_EQ(scxPow.singleData()[0], 3.0f);

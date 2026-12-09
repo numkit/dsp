@@ -38,12 +38,13 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
     if (A.dims().ndim() > 2 || B.dims().ndim() > 2)
         throw Error("conv2: N-D arrays are not supported", 0, 0, "conv2", "", "numkit:conv2:nd");
 
-    const bool wantSingle = (A.type() == ValueType::SINGLE || B.type() == ValueType::SINGLE);
+    const bool wantSingle = (A.type() == ValueType::SINGLE || A.type() == ValueType::COMPLEX_SINGLE ||
+                             B.type() == ValueType::SINGLE || B.type() == ValueType::COMPLEX_SINGLE);
     const bool anyCplx = A.isComplex() || B.isComplex();
     const keel::usize M = A.dims().rows(), N = A.dims().cols();
     const keel::usize P = B.dims().rows(), Q = B.dims().cols();
     if (M == 0u || N == 0u || P == 0u || Q == 0u) {
-        const ValueType vt = anyCplx ? ValueType::COMPLEX
+        const ValueType vt = anyCplx ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
                                      : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
         return Value::matrix(0, 0, vt, mr);
     }
@@ -60,7 +61,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
                 keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
                 scratch.allocator());
         }
-        return out;
+        return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -82,13 +83,14 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
     if (A.dims().ndim() > 2)
         throw Error("conv2: N-D arrays are not supported", 0, 0, "conv2", "", "numkit:conv2:nd");
 
-    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE ||
-                             A.type() == ValueType::SINGLE);
+    const bool wantSingle = (u.type() == ValueType::SINGLE || u.type() == ValueType::COMPLEX_SINGLE ||
+                             v.type() == ValueType::SINGLE || v.type() == ValueType::COMPLEX_SINGLE ||
+                             A.type() == ValueType::SINGLE || A.type() == ValueType::COMPLEX_SINGLE);
     const bool anyCplx = u.isComplex() || v.isComplex() || A.isComplex();
     const keel::usize M = A.dims().rows(), N = A.dims().cols();
     const keel::usize P = u.numel(), Q = v.numel();
     if (M == 0u || N == 0u || P == 0u || Q == 0u) {
-        const ValueType vt = anyCplx ? ValueType::COMPLEX
+        const ValueType vt = anyCplx ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
                                      : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
         return Value::matrix(0, 0, vt, mr);
     }
@@ -105,7 +107,7 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
                 keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
                 scratch.allocator());
         }
-        return out;
+        return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -129,7 +131,8 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
     argcheck::requireVector(v, "conv", "b", 2);
     const stem::signal::ConvShape sh = detail::parseConvShape(shape, "full", "conv");
 
-    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE);
+    const bool wantSingle = (u.type() == ValueType::SINGLE || u.type() == ValueType::COMPLEX_SINGLE ||
+                             v.type() == ValueType::SINGLE || v.type() == ValueType::COMPLEX_SINGLE);
     const keel::usize na = u.numel(), nb = v.numel();
     const keel::usize outLen = stem::signal::conv_1d_shaped_len(na, nb, sh);
     const bool rowOut = convRowOut(u, v);
@@ -146,7 +149,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
                 u.viewComplex(scratch), v.viewComplex(scratch), sh,
                 {rc.complexDataMut(), outLen}, scratch.allocator());
         }
-        return rc;
+        return sys::narrowDoubleToSingleIf(rc, wantSingle, mr);
     }
 
     Value r = (outLen > 0u)

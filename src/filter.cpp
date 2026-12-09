@@ -129,7 +129,9 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
         const keel::usize nx = x.numel();
         Value xRe = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
         Value xIm = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
-        keel::vmath::unpack_complex(x.complexData(), xRe.doubleDataMut(), xIm.doubleDataMut(), nx);
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        const auto xv = x.viewComplex(scratch);
+        keel::vmath::unpack_complex(xv.data(), xRe.doubleDataMut(), xIm.doubleDataMut(), nx);
         Value yRe = filtfilt(b, a, xRe, mr);
         Value yIm = filtfilt(b, a, xIm, mr);
         Value out = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::COMPLEX, mr);

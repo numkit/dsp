@@ -37,8 +37,10 @@ Value extractComplexPart(const Value &v, bool imagPart, keel::Allocator *mr)
     keel::f64 *od = out.doubleDataMut();
     const keel::usize n = v.numel();
     if (v.isComplex()) {
-        if (imagPart) keel::vmath::imag(v.complexData(), od, n);
-        else          keel::vmath::real(v.complexData(), od, n);
+        keel::ArenaTemp scratch = keel::get_scratch(mr);
+        const auto cv = v.viewComplex(scratch);
+        if (imagPart) keel::vmath::imag(cv.data(), od, n);
+        else          keel::vmath::real(cv.data(), od, n);
     } else if (imagPart) {
         keel::fill_n(od, n, 0.0);
     } else {
@@ -57,12 +59,13 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
     if (h.dims().ndim() > 2 || X.dims().ndim() > 2)
         throw Error("filter2: N-D arrays are not supported", 0, 0, "filter2", "", "numkit:filter2:nd");
 
-    const bool wantSingle = (h.type() == ValueType::SINGLE || X.type() == ValueType::SINGLE);
+    const bool wantSingle = (h.type() == ValueType::SINGLE || h.type() == ValueType::COMPLEX_SINGLE ||
+                             X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
     const bool anyCplx = h.isComplex() || X.isComplex();
     const keel::usize P = h.dims().rows(), Q = h.dims().cols();
     const keel::usize M = X.dims().rows(), N = X.dims().cols();
     if (M == 0u || N == 0u || P == 0u || Q == 0u) {
-        const ValueType vt = anyCplx ? ValueType::COMPLEX
+        const ValueType vt = anyCplx ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
                                      : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
         return Value::matrix(0, 0, vt, mr);
     }
@@ -78,7 +81,7 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
                 keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
                 scratch.allocator());
         }
-        return out;
+        return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = Value::matrix(outR, outC, ValueType::DOUBLE, mr);

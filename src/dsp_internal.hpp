@@ -50,7 +50,7 @@ inline constexpr argcheck::EnumChoice<bool> kSymmetricChoices[] = {
 Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr);
 void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::Allocator *mr);
 Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32 dir,
-                  keel::Allocator *mr, bool downgradeReal = true);
+                  keel::Allocator *mr, bool downgradeReal = true, bool preserveSingle = true);
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr);
 
 } // namespace numkit::dsp::detail

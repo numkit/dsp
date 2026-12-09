@@ -72,12 +72,11 @@ void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::All
 }
 
 Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32 dir,
-                  keel::Allocator *mr, bool downgradeReal)
+                  keel::Allocator *mr, bool downgradeReal, bool preserveSingle)
 {
-    Value xPromoted;
-    const bool needsPromote = (x_in.type() != ValueType::DOUBLE && !x_in.isComplex());
-    if (needsPromote) xPromoted = sys::toDoubleArray(x_in, mr);
-    const Value &x = needsPromote ? xPromoted : x_in;
+    const bool wantSingle = preserveSingle
+        && (x_in.type() == ValueType::SINGLE || x_in.type() == ValueType::COMPLEX_SINGLE);
+    const Value x = sys::widenToFloat64(x_in, mr);
     const auto &d = x.dims();
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
 
@@ -92,8 +91,12 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     }
     const Dims outShape = d.withDim(dim - 1, outAxisLen);
 
-    if (x.numel() == 0u || outShape.numel() == 0u)
-        return numkit::createForDims(outShape, (dir == -1) ? ValueType::DOUBLE : ValueType::COMPLEX, mr);
+    if (x.numel() == 0u || outShape.numel() == 0u) {
+        const ValueType emptyVt = (dir == -1)
+            ? (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE)
+            : (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX);
+        return numkit::createForDims(outShape, emptyVt, mr);
+    }
 
     Value result = numkit::createForDimsUninit(outShape, ValueType::COMPLEX, mr);
     const auto layoutRes = keel::fft::FftBatchLayout::from_col_major(
@@ -132,13 +135,15 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     if (!fftErr.is_ok())
         throw Error("fft: batch transform failed", 0, 0, "fft", "", "numkit:fft:failed");
 
-    if (dir == -1 && downgradeReal)
-        return downgradeComplexIfAllReal(keel::move(result), mr);
-    return result;
+    Value out = (dir == -1 && downgradeReal)
+        ? downgradeComplexIfAllReal(keel::move(result), mr)
+        : keel::move(result);
+    return sys::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
 {
+    const bool wantSingle = (X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
     argcheck::requireNumericOrLogical(X, "ifft", "X", 1);
     const auto &d = X.dims();
     if (d.ndim() > 2) {
@@ -157,8 +162,10 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
     const keel::usize outR = (useDim == 1) ? L : R;
     const keel::usize outC = (useDim == 1) ? C : L;
     Value Xh = Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr);
-    if (Xh.numel() == 0u)
-        return fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr);
+    if (Xh.numel() == 0u) {
+        Value emptyOut = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
+        return sys::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
+    }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
@@ -166,11 +173,11 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
         xView, R, C, L, keel::as<keel::u8>(useDim - 1),
         keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel()));
 
-    Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr);
-    if (!Y.isComplex()) return Y;
+    Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
+    if (!Y.isComplex()) return sys::narrowDoubleToSingleIf(Y, wantSingle, mr);
     Value re = Value::matrixUninit(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
     keel::vmath::real(Y.complexData(), re.doubleDataMut(), Y.numel());
-    return re;
+    return sys::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
 } // namespace detail

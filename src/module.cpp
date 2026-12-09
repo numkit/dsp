@@ -2,6 +2,8 @@
 //
 // Global registration of the 15 base-language DSP builtins via compile-time sys::entry.
 
+#include "dsp_internal.hpp"
+
 #include <keel/ref.h>
 
 #include <numkit/dsp.hpp>
@@ -38,6 +40,7 @@ constexpr BuiltinEntry kDspBuiltins[] = {
 void install(PluginContext &ctx)
 {
     ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kDspBuiltins));
+    detail::registerEmbeddedImpulse(ctx);
 }
 
 } // namespace numkit::dsp

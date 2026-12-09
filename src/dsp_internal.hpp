@@ -19,6 +19,10 @@
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
 
+namespace numkit {
+class PluginContext;
+} // namespace numkit
+
 namespace numkit::dsp::detail {
 
 inline constexpr argcheck::EnumChoice<stem::signal::ConvShape> kConvShapeChoices[] = {
@@ -52,5 +56,7 @@ void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::All
 Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32 dir,
                   keel::Allocator *mr, bool downgradeReal = true, bool preserveSingle = true);
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr);
+
+void registerEmbeddedImpulse(PluginContext &ctx);
 
 } // namespace numkit::dsp::detail

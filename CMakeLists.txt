@@ -70,6 +70,7 @@ add_library(numkit_dsp STATIC
     src/convn.cpp
     src/correlation.cpp
     src/filter.cpp
+    src/embedded_impulse.cpp
     src/module.cpp
 )
 add_library(numkit::dsp ALIAS numkit_dsp)

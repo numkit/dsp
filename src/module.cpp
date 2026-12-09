@@ -35,12 +35,30 @@ constexpr BuiltinEntry kDspBuiltins[] = {
     entry<"filter2",   &filter2,   2u>(),
 };
 
+constexpr HelpItem kDspHelp[] = {
+    {"fft", "fft(X, [N, DIM])", "1-D Fast Fourier Transform"},
+    {"ifft", "ifft(X, [N, DIM])", "1-D Inverse Fast Fourier Transform"},
+    {"fft2", "fft2(X, [M, N])", "2-D Fast Fourier Transform"},
+    {"ifft2", "ifft2(X, [M, N])", "2-D Inverse Fast Fourier Transform"},
+    {"fftn", "fftn(X, [SZ])", "N-D Fast Fourier Transform"},
+    {"ifftn", "ifftn(X, [SZ])", "N-D Inverse Fast Fourier Transform"},
+    {"fftshift", "fftshift(X, [DIM])", "Shift zero-frequency component to center"},
+    {"ifftshift", "ifftshift(X, [DIM])", "Inverse zero-frequency shift"},
+    {"conv", "conv(A, B, [SHAPE])", "Convolution and polynomial multiplication"},
+    {"conv2", "conv2(A, B, [SHAPE])", "2-D convolution"},
+    {"deconv", "[Q, R] = deconv(B, A)", "Deconvolution and polynomial division"},
+    {"filter", "filter(B, A, X)", "1-D digital filter"},
+    {"filter2", "filter2(B, X, [SHAPE])", "2-D digital filter"},
+};
+
 } // namespace
 
 void install(PluginContext &ctx)
 {
     ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kDspBuiltins));
     detail::registerEmbeddedImpulse(ctx);
+    ctx.registerHelpTopic("dsp", "Fourier transforms, convolution, and digital filtering.",
+                          false, keel::ArrayRef<HelpItem>(kDspHelp));
 }
 
 } // namespace numkit::dsp

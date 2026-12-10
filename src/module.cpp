@@ -33,6 +33,7 @@ constexpr BuiltinEntry kDspBuiltins[] = {
     entryMulti<"deconv", 2u, 3u, 2u, &deconv>(),
     entryMulti<"filter", 3u, 5u, 2u, &filter>(),
     entry<"filter2",   &filter2,   2u>(),
+    entryMulti<"impulse", 2u, 3u, 3u, &impulse>(),
 };
 
 constexpr HelpItem kDspHelp[] = {
@@ -56,7 +57,6 @@ constexpr HelpItem kDspHelp[] = {
 void install(PluginContext &ctx)
 {
     ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kDspBuiltins));
-    detail::registerEmbeddedImpulse(ctx);
     ctx.registerHelpTopic("dsp", "Fourier transforms, convolution, and digital filtering.",
                           false, keel::ArrayRef<HelpItem>(kDspHelp));
 }

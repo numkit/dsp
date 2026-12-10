@@ -590,6 +590,52 @@ requires (N == 2u)
                               const Value &x,
                               keel::Allocator *mr = nullptr);
 
+/// @brief Continuous-time transfer-function impulse response (`[h, tout, x] = impulse(b, a[, t])`).
+///
+/// Evaluates the partial-fraction time response of strictly-proper \f$ B(s)/A(s) \f$ on grid \p t
+/// (returning \p h as an `N x 1` column vector and empty `tout`, `x`).
+///
+/// @param b     Numerator polynomial vector.
+/// @param a     Denominator polynomial vector.
+/// @param t     Optional time grid vector (default uniform grid on `[0, 10]`).
+/// @param outs  Output slice `[h]`, `[h, tout]`, or `[h, tout, x]`.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_DSP_API void impulse(const Value &b,
+                            const Value &a,
+                            const Value &t,
+                            keel::MutArrayRef<Value> outs,
+                            keel::Allocator *mr = nullptr);
+
+/// @overload
+/// @param b   Numerator polynomial vector.
+/// @param a   Denominator polynomial vector.
+/// @param t   Optional time grid vector.
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Impulse response column vector `h`.
+[[nodiscard]] NUMKIT_DSP_API Value impulse(const Value &b,
+                                           const Value &a,
+                                           const Value &t = Value(),
+                                           keel::Allocator *mr = nullptr);
+
+/// @brief Typed multi-output @ref impulse returning `ValueOut<N>` (`[h]`, `[h, tout]`, or `[h, tout, x]`).
+/// @tparam N   Output arity in `[1, 3]`.
+/// @param b    Numerator polynomial vector.
+/// @param a    Denominator polynomial vector.
+/// @param t    Optional time grid vector.
+/// @param mr   Memory resource for output allocation (`nullptr` for process default).
+/// @return     Structured-binding tuple of impulse outputs.
+template <keel::usize N>
+requires (N >= 1u && N <= 3u)
+[[nodiscard]] inline ValueOut<N> impulse(const Value &b,
+                                         const Value &a,
+                                         const Value &t = Value(),
+                                         keel::Allocator *mr = nullptr)
+{
+    Value buf[N];
+    impulse(b, a, t, keel::MutArrayRef<Value>(buf, N), mr);
+    return moveValueOut<N>(buf);
+}
+
 /// @}
 
 } // namespace numkit::dsp

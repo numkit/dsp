@@ -57,7 +57,7 @@ if(NOT TARGET stem::signal)
     FetchContent_Declare(
         stem_signal
         GIT_REPOSITORY https://github.com/stemcpp/signal.git
-        GIT_TAG        6c9c9a65be6de932dfdb2c5a5245fd4b955c62d2
+        GIT_TAG        81f1bee12099b72e3aadef90da838146e181614c
     )
     FetchContent_MakeAvailable(stem_signal)
 endif()
@@ -70,7 +70,7 @@ add_library(numkit_dsp STATIC
     src/convn.cpp
     src/correlation.cpp
     src/filter.cpp
-    src/embedded_impulse.cpp
+    src/impulse.cpp
     src/module.cpp
 )
 add_library(numkit::dsp ALIAS numkit_dsp)

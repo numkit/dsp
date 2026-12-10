@@ -16,6 +16,7 @@
 
 #include <numkit/dsp.hpp>
 #include <numkit/value/argcheck.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
@@ -130,11 +131,17 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
     keel::usize inDims[Dims::kMaxRank];
     d.toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
 
+    const bool wantSingle = (x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE);
     const keel::usize nOut = keel::as<keel::usize>(nVal);
     const keel::usize mLen = inDims[useDim - 1];
     if (mLen == 0u || nOut == mLen) return x;
     const Dims outShape = d.withDim(useDim - 1, nOut);
-    if (x.numel() == 0u) return Value::forDims(outShape, ValueType::DOUBLE, mr);
+    if (x.numel() == 0u) {
+        const ValueType emptyVt = x.isComplex()
+            ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
+            : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
+        return Value::forDims(outShape, emptyVt, mr);
+    }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value Y = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
@@ -145,7 +152,7 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
         keel::as<keel::usize>(useDim - 1),
         keel::MutArrayRef<keel::c64>(Y.complexDataMut(), Y.numel()),
         scratch.allocator());
-    return detail::downgradeComplexIfAllReal(keel::move(Y), mr);
+    return numkit::narrowDoubleToSingleIf(detail::downgradeComplexIfAllReal(keel::move(Y), mr), wantSingle, mr);
 }
 
 Value nextpow2(const Value &x, keel::Allocator *mr)

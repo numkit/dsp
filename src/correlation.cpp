@@ -99,20 +99,20 @@ void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Va
         if (isCplx) {
             keel::MutArrayRef<keel::c64> rRef(rOut.complexDataMut(), outLen);
             if constexpr (IsXcov) {
-                (void)stem::signal::xcov(x.viewComplex(scratch), y.viewComplex(scratch),
-                                         args.maxlag, args.scale, rRef, lagsRef, scratch.allocator());
+                keel::discard(stem::signal::xcov(x.viewComplex(scratch), y.viewComplex(scratch),
+                                         args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             } else {
-                (void)stem::signal::xcorr(x.viewComplex(scratch), y.viewComplex(scratch),
-                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator());
+                keel::discard(stem::signal::xcorr(x.viewComplex(scratch), y.viewComplex(scratch),
+                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             }
         } else {
             keel::MutArrayRef<keel::f64> rRef(rOut.doubleDataMut(), outLen);
             if constexpr (IsXcov) {
-                (void)stem::signal::xcov(x.viewDouble(scratch), y.viewDouble(scratch),
-                                         args.maxlag, args.scale, rRef, lagsRef, scratch.allocator());
+                keel::discard(stem::signal::xcov(x.viewDouble(scratch), y.viewDouble(scratch),
+                                         args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             } else {
-                (void)stem::signal::xcorr(x.viewDouble(scratch), y.viewDouble(scratch),
-                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator());
+                keel::discard(stem::signal::xcorr(x.viewDouble(scratch), y.viewDouble(scratch),
+                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             }
         }
     }

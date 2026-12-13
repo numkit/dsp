@@ -48,7 +48,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
             ? keel::fft::fftshift_nd_col_major<Elem>(sRef, dimsRef, inverse, dRef, scratch.allocator())
             : keel::fft::fftshift_axis_nd_col_major<Elem>(
                   sRef, dimsRef, keel::as<keel::usize>(dim - 1), inverse, dRef);
-        (void)err;
+        keel::unused(err);
     });
 }
 
@@ -86,9 +86,9 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
                               : Value::matrixUninit(M, 1, ValueType::COMPLEX, mr);
         const keel::MutArrayRef<keel::c64> outRef(out.complexDataMut(), M);
         if (x.isComplex()) {
-            (void)stem::signal::czt(x.viewComplex(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator());
+            keel::discard(stem::signal::czt(x.viewComplex(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
         } else {
-            (void)stem::signal::czt(x.viewDouble(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator());
+            keel::discard(stem::signal::czt(x.viewDouble(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
         }
         return out;
     }
@@ -102,11 +102,11 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
     Value out = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
     const keel::MutMatRef<keel::c64> outMat({out.complexDataMut(), M * nCols}, M, nCols);
     if (x.isComplex()) {
-        (void)stem::signal::czt_batch(
-            keel::MatRef<keel::c64>(x.viewComplex(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator());
+        keel::discard(stem::signal::czt_batch(
+            keel::MatRef<keel::c64>(x.viewComplex(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
     } else {
-        (void)stem::signal::czt_batch(
-            keel::MatRef<keel::f64>(x.viewDouble(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator());
+        keel::discard(stem::signal::czt_batch(
+            keel::MatRef<keel::f64>(x.viewDouble(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
     }
     return out;
 }
@@ -145,13 +145,13 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value Y = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
-    (void)stem::signal::interpft_nd(
+    keel::discard(stem::signal::interpft_nd(
         x.viewComplex(scratch),
         keel::ArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)),
         nOut,
         keel::as<keel::usize>(useDim - 1),
         keel::MutArrayRef<keel::c64>(Y.complexDataMut(), Y.numel()),
-        scratch.allocator());
+        scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(detail::downgradeComplexIfAllReal(keel::move(Y), mr), wantSingle, mr);
 }
 

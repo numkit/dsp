@@ -81,11 +81,11 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
         keel::MutArrayRef<keel::c64> zfRef = wantZf
             ? keel::MutArrayRef<keel::c64>(zfv.complexDataMut(), stateLen * zfCols)
             : keel::MutArrayRef<keel::c64>{};
-        (void)stem::signal::filter_df2t_batch(
+        keel::discard(stem::signal::filter_df2t_batch(
             b.viewComplex(scratch), a.viewComplex(scratch), x.viewComplex(scratch),
             sigLen, nSig, ziRef,
             {rc.complexDataMut(), nx}, zfRef,
-            scratch.allocator());
+            scratch.allocator()));
         outs[0] = keel::move(rc);
         if (wantZf) outs[1] = keel::move(zfv);
         return;
@@ -102,11 +102,11 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     keel::MutArrayRef<keel::f64> zfRef = wantZf
         ? keel::MutArrayRef<keel::f64>(zfv.doubleDataMut(), stateLen * zfCols)
         : keel::MutArrayRef<keel::f64>{};
-    (void)stem::signal::filter_df2t_batch(
+    keel::discard(stem::signal::filter_df2t_batch(
         b.viewDouble(scratch), a.viewDouble(scratch), x.viewDouble(scratch),
         sigLen, nSig, ziRef,
         {r.doubleDataMut(), nx}, zfRef,
-        scratch.allocator());
+        scratch.allocator()));
     outs[0] = keel::move(r);
     if (wantZf) outs[1] = keel::move(zfv);
 }

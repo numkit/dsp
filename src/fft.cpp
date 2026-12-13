@@ -180,9 +180,9 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
-    (void)keel::fft::enforce_hermitian_col_major<keel::f64>(
+    keel::discard(keel::fft::enforce_hermitian_col_major<keel::f64>(
         xView, R, C, L, keel::as<keel::u8>(useDim - 1),
-        keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel()));
+        keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel())));
 
     Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
     if (!Y.isComplex()) return numkit::narrowDoubleToSingleIf(Y, wantSingle, mr);

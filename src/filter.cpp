@@ -141,11 +141,67 @@ Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, co
     return y;
 }
 
+namespace {
+
+Value filtfiltRealDouble(const Value &b, const Value &a, const Value &x, keel::Allocator *mr)
+{
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const auto xv = x.viewDouble(scratch);
+    Value r = numkit::createLikeUninit(x, ValueType::DOUBLE, mr);
+    if (xv.empty()) return r;
+
+    const bool isVec = x.dims().isVector();
+    const keel::usize sigLen = isVec ? x.numel() : x.dims().rows();
+    const keel::usize nSig = (sigLen > 0u) ? (x.numel() / sigLen) : 0u;
+    keel::MatRef<keel::f64> xMat(xv, sigLen, nSig);
+    keel::MutMatRef<keel::f64> yMat({r.doubleDataMut(), x.numel()}, sigLen, nSig);
+
+    const bool isSos = (b.dims().ndim() == 2u && b.dims().cols() == 6u && b.dims().rows() > 1u);
+    if (isSos) {
+        const keel::usize lSec = b.dims().rows();
+        const auto sosView = b.viewDouble(scratch);
+        keel::Array<keel::f64> gVec(scratch.allocator());
+        if (a.isScalar()) {
+            gVec.push_back(a.toScalar());
+        } else if (!a.isEmpty()) {
+            const auto gv = a.viewDouble(scratch);
+            gVec = keel::Array<keel::f64>::from(gv, scratch.allocator());
+        }
+        const keel::Error err = stem::signal::filtfilt_sos_cols(
+            keel::MatRef<keel::f64>(sosView, lSec, 6u), gVec.as_ref(), xMat, yMat,
+            scratch.allocator());
+        if (!err.is_ok()) {
+            throw Error("filtfilt: input signal too short or invalid SOS filter",
+                        0, 0, "filtfilt", "", "numkit:filtfilt:tooShort");
+        }
+        return r;
+    }
+
+    const auto bv = b.viewDouble(scratch);
+    const auto av = a.viewDouble(scratch);
+    if (av.empty() || av[0] == 0.0)
+        throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
+
+    const keel::Error err = stem::signal::filtfilt_cols(
+        bv, av, xMat, yMat, /*strict_len=*/true, scratch.allocator());
+    if (err.code == keel::ErrorCode::Singular)
+        throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
+    if (!err.is_ok())
+        throw Error("filtfilt: input signal too short for filter order",
+                    0, 0, "filtfilt", "", "numkit:filtfilt:tooShort");
+    return r;
+}
+
+} // namespace
+
 Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *mr)
 {
     argcheck::requireNumericOrLogical(b, "filtfilt", "b", 1);
     argcheck::requireNumericOrLogical(a, "filtfilt", "a", 2);
     argcheck::requireNumericOrLogical(x, "filtfilt", "x", 3);
+
+    const bool wantSingle = (b.type() == ValueType::SINGLE || a.type() == ValueType::SINGLE
+                             || x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE);
 
     if (x.isComplex()) {
         const keel::usize nx = x.numel();
@@ -154,32 +210,15 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto xv = x.viewComplex(scratch);
         keel::vmath::unpack_complex(xv.data(), xRe.doubleDataMut(), xIm.doubleDataMut(), nx);
-        Value yRe = filtfilt(b, a, xRe, mr);
-        Value yIm = filtfilt(b, a, xIm, mr);
-        Value out = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::COMPLEX, mr);
+        Value yRe = filtfiltRealDouble(b, a, xRe, scratch.allocator());
+        Value yIm = filtfiltRealDouble(b, a, xIm, scratch.allocator());
+        Value out = numkit::createLikeUninit(x, ValueType::COMPLEX, mr);
         keel::vmath::pack_complex(yRe.doubleData(), yIm.doubleData(), out.complexDataMut(), nx);
-        return out;
+        return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
     }
 
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto bv = b.viewDouble(scratch);
-    const auto av = a.viewDouble(scratch);
-    const auto xv = x.viewDouble(scratch);
-
-    if (av.empty() || av[0] == 0.0)
-        throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
-
-    Value r = numkit::createLikeUninit(x, ValueType::DOUBLE, mr);
-    if (xv.empty()) return r;
-
-    const keel::Error err = stem::signal::filtfilt(
-        bv, av, xv, {r.doubleDataMut(), xv.size()}, scratch.allocator());
-    if (err.code == keel::ErrorCode::Singular)
-        throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
-    if (!err.is_ok())
-        throw Error("filtfilt: input signal too short for filter order",
-                    0, 0, "filtfilt", "", "numkit:filtfilt:tooShort");
-    return r;
+    Value r = filtfiltRealDouble(b, a, x, mr);
+    return numkit::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
 }
 
 } // namespace numkit::dsp

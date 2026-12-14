@@ -190,15 +190,40 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
     argcheck::checkNargout(outs.size(), 2u, "deconv");
     argcheck::requireNumericOrLogical(u, "deconv", "u", 1);
     argcheck::requireNumericOrLogical(v, "deconv", "v", 2);
+    const bool uIsCol = (u.dims().cols() == 1u && u.dims().rows() > 1u);
+    auto makeVecDims = [uIsCol](keel::usize n) noexcept -> Dims {
+        return uIsCol ? Dims{n, 1u} : Dims{1u, n};
+    };
+    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE
+                             || u.type() == ValueType::COMPLEX_SINGLE || v.type() == ValueType::COMPLEX_SINGLE);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (u.isComplex() || v.isComplex()) {
+        auto res = stem::signal::deconv(u.viewComplex(scratch), v.viewComplex(scratch), scratch.allocator());
+        if (!res.is_ok())
+            throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
+        outs[0] = numkit::narrowDoubleToSingleIf(
+            Value::fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::COMPLEX, mr),
+            wantSingle, mr);
+        if (outs.size() > 1u) {
+            outs[1] = numkit::narrowDoubleToSingleIf(
+                Value::fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::COMPLEX, mr),
+                wantSingle, mr);
+        }
+        return;
+    }
+
     auto res = stem::signal::deconv(u.viewDouble(scratch), v.viewDouble(scratch), scratch.allocator());
     if (!res.is_ok())
         throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
 
-    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE);
-    outs[0] = numkit::narrowDoubleToSingleIf(Value::fromBuffer(Dims{1, res->q.size()}, res->q.as_ref(), ValueType::DOUBLE, mr), wantSingle, mr);
-    if (outs.size() > 1u)
-        outs[1] = numkit::narrowDoubleToSingleIf(Value::fromBuffer(Dims{1, res->r.size()}, res->r.as_ref(), ValueType::DOUBLE, mr), wantSingle, mr);
+    outs[0] = numkit::narrowDoubleToSingleIf(
+        Value::fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::DOUBLE, mr),
+        wantSingle, mr);
+    if (outs.size() > 1u) {
+        outs[1] = numkit::narrowDoubleToSingleIf(
+            Value::fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::DOUBLE, mr),
+            wantSingle, mr);
+    }
 }
 
 Value deconv(const Value &u, const Value &v, const Value &arg3, keel::Allocator *mr)

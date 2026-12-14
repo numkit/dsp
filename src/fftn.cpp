@@ -45,24 +45,32 @@ Value fft2Impl(const Value &X, keel::i32 m, keel::i32 n, keel::i32 dir, keel::Al
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
-Value ifft2SymmetricImpl(const Value &X, keel::Allocator *mr)
+Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::Allocator *mr)
 {
     const bool wantSingle = (X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
-    const auto &d = X.dims();
-    if (d.ndim() > 2) {
+    if (X.dims().ndim() > 2) {
         throw Error("ifft2: the 'symmetric' option supports 2-D inputs only",
                     0, 0, "ifft2", "", "numkit:ifft2:symmetricNdims");
     }
+    const auto &d = X.dims();
     const keel::usize R = d.rows(), C = d.cols();
-    Value y = X;
-    if (C > 1) y = detail::ifftSymmetricImpl(y, -1, 2, mr);
-    if (R > 1) y = detail::ifftSymmetricImpl(y, -1, 1, mr);
-    if (R <= 1 && C <= 1) {
-        keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const keel::c64 v0 = (X.numel() > 0u) ? X.viewComplex(scratch)[0] : keel::c64(0.0, 0.0);
-        return numkit::narrowDoubleToSingleIf(Value::scalar(v0.real(), mr), wantSingle, mr);
+    const keel::usize outR = (mVal > 0) ? keel::as<keel::usize>(mVal) : R;
+    const keel::usize outC = (nVal > 0) ? keel::as<keel::usize>(nVal) : C;
+    Value Xh = Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr);
+    if (Xh.numel() == 0u) {
+        Value emptyOut = fft2Impl(Xh, mVal, nVal, /*dir=*/-1, mr);
+        return numkit::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
     }
-    return numkit::narrowDoubleToSingleIf(y, wantSingle, mr);
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
+    keel::discard(keel::fft::enforce_hermitian_2d_col_major<keel::f64>(
+        xView, R, C, outR, outC,
+        keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel())));
+    Value y = fft2Impl(Xh, mVal, nVal, /*dir=*/-1, mr);
+    if (!y.isComplex()) return numkit::narrowDoubleToSingleIf(y, wantSingle, mr);
+    Value re = Value::matrixUninit(y.dims().rows(), y.dims().cols(), ValueType::DOUBLE, mr);
+    keel::vmath::real(y.complexData(), re.doubleDataMut(), y.numel());
+    return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
 void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<keel::usize> &dst,
@@ -159,12 +167,7 @@ Value ifft2(const Value &X, const Value &arg2, const Value &arg3, const Value &a
     slots.expectEnd("badOption");
 
     if (symmetric) {
-        if (mVal > 0 || nVal > 0) {
-            throw Error("ifft2: the 'symmetric' option with explicit size args "
-                        "(m, n) is not supported in this revision",
-                        0, 0, "ifft2", "", "numkit:ifft2:symmetricResize");
-        }
-        return ifft2SymmetricImpl(X, mr);
+        return ifft2SymmetricImpl(X, mVal, nVal, mr);
     }
     return fft2Impl(X, mVal, nVal, /*dir=*/-1, mr);
 }

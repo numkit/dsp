@@ -195,9 +195,10 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
     if (!res.is_ok())
         throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
 
-    outs[0] = Value::fromBuffer(Dims{1, res->q.size()}, res->q.as_ref(), ValueType::DOUBLE, mr);
+    const bool wantSingle = (u.type() == ValueType::SINGLE || v.type() == ValueType::SINGLE);
+    outs[0] = numkit::narrowDoubleToSingleIf(Value::fromBuffer(Dims{1, res->q.size()}, res->q.as_ref(), ValueType::DOUBLE, mr), wantSingle, mr);
     if (outs.size() > 1u)
-        outs[1] = Value::fromBuffer(Dims{1, res->r.size()}, res->r.as_ref(), ValueType::DOUBLE, mr);
+        outs[1] = numkit::narrowDoubleToSingleIf(Value::fromBuffer(Dims{1, res->r.size()}, res->r.as_ref(), ValueType::DOUBLE, mr), wantSingle, mr);
 }
 
 Value deconv(const Value &u, const Value &v, const Value &arg3, keel::Allocator *mr)

@@ -91,7 +91,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     d.toPaddedArray(keel::MutArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)), 1u);
 
     const keel::usize axisLen = inDims[dim - 1];
-    const keel::usize outAxisLen = (N_req > 0u) ? N_req : axisLen;
+    const keel::usize outAxisLen = (N_req == 0u) ? axisLen : N_req;
     if (axisLen <= 1u && outAxisLen > 1u) {
         throw Error("fft: extending dimension beyond ndims is not supported when the axis length is 1",
                     0, 0, "fft", "", "numkit:fft:extendDim");
@@ -99,9 +99,9 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     const Dims outShape = d.withDim(dim - 1, outAxisLen);
 
     if (x.numel() == 0u || outShape.numel() == 0u) {
-        const ValueType emptyVt = (dir == -1)
-            ? (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE)
-            : (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX);
+        const ValueType emptyVt = x.isComplex()
+            ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
+            : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
         return numkit::createForDims(outShape, emptyVt, mr);
     }
 
@@ -195,19 +195,30 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
 
 Value fft(const Value &x, const Value &n, const Value &dim, keel::Allocator *mr)
 {
+    bool hasN = false;
     keel::i32 nVal = -1;
     keel::i32 dimVal = 0;
     if (!n.isUnset() && !n.isEmpty()) {
         nVal = argcheck::expectedInteger(
             argcheck::expectedReal(n, 2, "n", "fft"), 2, "n", "fft");
+        if (nVal < 0)
+            throw Error("fft: FFT length n must be a nonnegative integer", 0, 0, "fft", "", "numkit:fft:badN");
+        hasN = true;
     }
-    if (!dim.isUnset())
+    if (!dim.isUnset() && !dim.isEmpty())
         dimVal = argcheck::dimArg(dim, "fft");
 
     const keel::i32 maxDim = keel::max<keel::i32>(3, x.dims().ndim());
     if (dimVal < 0 || dimVal > maxDim || dimVal > Dims::kMaxRank)
         throw Error("fft: dim out of supported range", 0, 0, "fft", "", "numkit:fft:invalidDim");
     if (dimVal == 0) dimVal = x.dims().firstNonSingletonDim();
+    if (hasN && nVal == 0) {
+        const bool wantSingle = (x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE);
+        const ValueType emptyVt = x.isComplex()
+            ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
+            : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
+        return numkit::createForDims(x.dims().withDim(dimVal - 1, 0u), emptyVt, mr);
+    }
     return detail::fftAlongDim(x, (nVal < 0) ? 0u : keel::as<keel::usize>(nVal),
                                dimVal, /*dir=*/1, mr);
 }
@@ -221,7 +232,7 @@ Value ifft(const Value &X, const Value &arg2, const Value &arg3, const Value &ar
 
     argcheck::SlotParser slots("ifft", 2u, arg2, arg3, arg4);
     slots.consumeTrailingEnum(symmetric, detail::kSymmetricChoices, "symflag", "badOption", false);
-    slots.optionalInt(nVal, "n");
+    const bool hasN = slots.optionalInt(nVal, "n", 0.0, "badN");
     if (const Value *dimPtr = slots.consumeIfPresent(/*treatEmptyAsOmitted=*/false))
         dimVal = argcheck::dimArg(*dimPtr, "ifft");
     slots.expectEnd("badOption");
@@ -231,6 +242,14 @@ Value ifft(const Value &X, const Value &arg2, const Value &arg3, const Value &ar
         throw Error("ifft: dim out of supported range", 0, 0, "ifft", "", "numkit:ifft:invalidDim");
     if (dimVal == 0) dimVal = X.dims().firstNonSingletonDim();
 
+    if (hasN && nVal == 0) {
+        const bool wantSingle = (X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
+        const ValueType emptyVt = symmetric
+            ? (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE)
+            : (X.isComplex() ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
+                             : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE));
+        return numkit::createForDims(X.dims().withDim(dimVal - 1, 0u), emptyVt, mr);
+    }
     if (symmetric)
         return detail::ifftSymmetricImpl(X, nVal, dimVal, mr);
     return detail::fftAlongDim(X, (nVal < 0) ? 0u : keel::as<keel::usize>(nVal),

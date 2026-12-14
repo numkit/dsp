@@ -130,7 +130,10 @@ TEST(DspCppApiTest, Ifft2SymmetricAndResizeError)
     EXPECT_NEAR(B.doubleData()[2],  0.0, 1e-9);
     EXPECT_NEAR(B.doubleData()[3], -1.5, 1e-9);
 
-    EXPECT_THROW(dsp::ifft2(X, Value::scalar(4.0, mr), Value::scalar(4.0, mr), sym, mr), numkit::Error);
+    Value R4 = dsp::ifft2(X, Value::scalar(4.0, mr), Value::scalar(4.0, mr), sym, mr);
+    ASSERT_FALSE(R4.isComplex());
+    ASSERT_EQ(R4.dims().rows(), 4u);
+    ASSERT_EQ(R4.dims().cols(), 4u);
     EXPECT_THROW(dsp::fft2(X, Value::scalar(4.0, mr), Value(), mr), numkit::Error);
 }
 

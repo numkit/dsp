@@ -4,6 +4,7 @@
 
 #include "dsp_internal.hpp"
 
+#include <keel/algo.h>
 #include <keel/arena.h>
 #include <keel/complex.h>
 #include <keel/core.h>
@@ -16,7 +17,9 @@
 
 #include <numkit/dsp.hpp>
 #include <numkit/value/argcheck.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/reductions.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/value_type.hpp>
@@ -24,7 +27,7 @@
 namespace numkit::dsp {
 
 void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
-            const Value & /*dim*/, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+            const Value &dim, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, "filter");
     argcheck::ArgVoice fv;
@@ -35,6 +38,11 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     const bool hasZi = (!zi.isUnset() && !zi.isEmpty() && !zi.isText());
     if (hasZi)
         argcheck::requireNumericOrLogical(zi, "filter", "zi", 4, argcheck::Attr::None, fv);
+
+    keel::i32 dimVal = 0;
+    if (!dim.isUnset() && !dim.isEmpty()) {
+        dimVal = argcheck::dimArg(dim, "filter");
+    }
 
     if (!b.isNonEmptyVector() || !a.isNonEmptyVector()) {
         const Value &bad = b.isNonEmptyVector() ? a : b;
@@ -53,13 +61,19 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
 
     const keel::usize nb = b.numel(), na = a.numel(), nx = x.numel();
     const bool isCplx = b.isComplex() || a.isComplex() || x.isComplex() || (hasZi && zi.isComplex());
-    const keel::usize sigLen = (nx == 0) ? 0 : x.dims().firstNonSingletonExtent();
-    const keel::usize nSig = (sigLen > 0) ? (nx / sigLen) : 0;
-    const keel::usize stateLen = keel::max(nb, na) - 1;
+    const bool wantSingle = (b.type() == ValueType::SINGLE || b.type() == ValueType::COMPLEX_SINGLE
+                             || a.type() == ValueType::SINGLE || a.type() == ValueType::COMPLEX_SINGLE
+                             || x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE
+                             || (hasZi && (zi.type() == ValueType::SINGLE || zi.type() == ValueType::COMPLEX_SINGLE)));
+    const keel::i32 opDim = (dimVal > 0) ? dimVal : x.dims().firstNonSingletonDim();
+    const numkit::BnoExtent bno = numkit::bnoExtentForDim(x.dims(), opDim);
+    const keel::usize B = bno.B, sigLen = bno.N, O = bno.O;
+    const keel::usize nSig = B * O;
+    const keel::usize stateLen = keel::max(nb, na) - 1u;
 
     if (hasZi) {
         const keel::usize ziLen = zi.numel();
-        const bool perSignal = nSig > 1 && ziLen == stateLen * nSig;
+        const bool perSignal = nSig > 1u && ziLen == stateLen * nSig;
         if (!(ziLen == stateLen || perSignal)) {
             throw Error(keel::format("filter: zi must have max(length(a),length(b))-1 = {} elements per signal (got {}).",
                                      stateLen, ziLen),
@@ -67,48 +81,56 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
         }
     }
 
-    const keel::usize zfCols = (nSig > 0) ? nSig : 1;
+    const keel::usize zfCols = (nSig > 0u) ? nSig : 1u;
     const bool wantZf = (outs.size() > 1u);
+    auto makeZf = [&](ValueType vt) -> Value {
+        if (!wantZf) return Value();
+        if (x.dims().ndim() >= 3 && stateLen > 0u && nSig > 0u) {
+            keel::usize zDims[Dims::kMaxRank];
+            zDims[0] = stateLen;
+            keel::i32 ziIdx = 1;
+            const keel::i32 nd = x.dims().ndim();
+            keel::Array<keel::i32> axIdx(keel::as<keel::usize>(nd), scratch.allocator());
+            keel::iota(axIdx.begin(), axIdx.end(), keel::i32{0});
+            keel::for_each(axIdx.as_ref(), [&](keel::i32 k) {
+                if (k + 1 != opDim) zDims[ziIdx++] = x.dims().dim(k);
+            });
+            return Value::matrixNDUninit(zDims, keel::max<keel::i32>(2, ziIdx), vt, mr);
+        }
+        return (stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, vt, mr)
+                                             : Value::matrix(stateLen, zfCols, vt, mr);
+    };
+
+    auto runScalarType = [&](auto tag, ValueType outVt,
+                             auto bv, auto av, auto xv, auto ziRef) {
+        using T = decltype(tag);
+        Value r = (nx > 0u) ? numkit::createLikeUninit(x, outVt, mr)
+                            : numkit::createLike(x, outVt, mr);
+        Value zfv = makeZf(outVt);
+        T *dst = r.dataMut<T>();
+        keel::MutArrayRef<T> zfRef = wantZf
+            ? keel::MutArrayRef<T>(zfv.dataMut<T>(), stateLen * zfCols)
+            : keel::MutArrayRef<T>{};
+
+        keel::discard(stem::signal::filter_df2t_bno(
+            bv, av, xv, B, sigLen, O, ziRef,
+            keel::MutArrayRef<T>(dst, nx), zfRef, scratch.allocator()));
+        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
+        if (wantZf) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(zfv), wantSingle, mr);
+    };
+
     if (isCplx) {
-        Value rc = (nx > 0u) ? numkit::createLikeUninit(x, ValueType::COMPLEX, mr)
-                             : numkit::createLike(x, ValueType::COMPLEX, mr);
-        Value zfv = wantZf
-            ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::COMPLEX, mr)
-                                              : Value::matrix(stateLen, zfCols, ValueType::COMPLEX, mr))
-            : Value();
         const keel::ArrayRef<keel::c64> ziRef = hasZi ? zi.viewComplex(scratch)
                                                       : keel::ArrayRef<keel::c64>{};
-        keel::MutArrayRef<keel::c64> zfRef = wantZf
-            ? keel::MutArrayRef<keel::c64>(zfv.complexDataMut(), stateLen * zfCols)
-            : keel::MutArrayRef<keel::c64>{};
-        keel::discard(stem::signal::filter_df2t_batch(
-            b.viewComplex(scratch), a.viewComplex(scratch), x.viewComplex(scratch),
-            sigLen, nSig, ziRef,
-            {rc.complexDataMut(), nx}, zfRef,
-            scratch.allocator()));
-        outs[0] = keel::move(rc);
-        if (wantZf) outs[1] = keel::move(zfv);
+        runScalarType(keel::c64{}, ValueType::COMPLEX, b.viewComplex(scratch),
+                      a.viewComplex(scratch), x.viewComplex(scratch), ziRef);
         return;
     }
 
-    Value r = (nx > 0u) ? numkit::createLikeUninit(x, ValueType::DOUBLE, mr)
-                        : numkit::createLike(x, ValueType::DOUBLE, mr);
-    Value zfv = wantZf
-        ? ((stateLen > 0u && zfCols > 0u) ? Value::matrixUninit(stateLen, zfCols, ValueType::DOUBLE, mr)
-                                          : Value::matrix(stateLen, zfCols, ValueType::DOUBLE, mr))
-        : Value();
     const keel::ArrayRef<keel::f64> ziRef = hasZi ? zi.viewDouble(scratch)
                                                   : keel::ArrayRef<keel::f64>{};
-    keel::MutArrayRef<keel::f64> zfRef = wantZf
-        ? keel::MutArrayRef<keel::f64>(zfv.doubleDataMut(), stateLen * zfCols)
-        : keel::MutArrayRef<keel::f64>{};
-    keel::discard(stem::signal::filter_df2t_batch(
-        b.viewDouble(scratch), a.viewDouble(scratch), x.viewDouble(scratch),
-        sigLen, nSig, ziRef,
-        {r.doubleDataMut(), nx}, zfRef,
-        scratch.allocator()));
-    outs[0] = keel::move(r);
-    if (wantZf) outs[1] = keel::move(zfv);
+    runScalarType(keel::f64{}, ValueType::DOUBLE, b.viewDouble(scratch),
+                  a.viewDouble(scratch), x.viewDouble(scratch), ziRef);
 }
 
 Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, const Value &dim,

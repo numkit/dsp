@@ -30,6 +30,15 @@ namespace {
 Value fft2Impl(const Value &X, keel::i32 m, keel::i32 n, keel::i32 dir, keel::Allocator *mr)
 {
     const bool wantSingle = (X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
+    if (m == 0 || n == 0) {
+        const Dims &xd = X.dims();
+        Dims outDims = xd.withDim(0, (m >= 0) ? keel::as<keel::usize>(m) : xd.rows());
+        outDims = outDims.withDim(1, (n >= 0) ? keel::as<keel::usize>(n) : xd.cols());
+        const ValueType emptyVt = (dir == -1)
+            ? (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE)
+            : (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX);
+        return numkit::createForDims(outDims, emptyVt, mr);
+    }
     const keel::usize M = (m < 0) ? 0u : keel::as<keel::usize>(m);
     const keel::usize N = (n < 0) ? 0u : keel::as<keel::usize>(n);
     Value Y = detail::fftAlongDim(X, M, 1, dir, mr, /*downgradeReal=*/false, /*preserveSingle=*/false);
@@ -139,12 +148,14 @@ Value fft2(const Value &X, const Value &m, const Value &n, keel::Allocator *mr)
     }
     keel::i32 mVal = -1, nVal = -1;
     if (!m.isUnset() && !m.isEmpty()) {
-        mVal = argcheck::expectedInteger(
-            argcheck::expectedReal(m, 2, "m", "fft2"), 2, "m", "fft2");
+        const keel::f64 mv = argcheck::expectedReal(m, 2, "m", "fft2");
+        argcheck::expectedNonNegative(mv, 2, "m", "fft2");
+        mVal = argcheck::expectedInteger(mv, 2, "m", "fft2");
     }
     if (!n.isUnset() && !n.isEmpty()) {
-        nVal = argcheck::expectedInteger(
-            argcheck::expectedReal(n, 3, "n", "fft2"), 3, "n", "fft2");
+        const keel::f64 nv = argcheck::expectedReal(n, 3, "n", "fft2");
+        argcheck::expectedNonNegative(nv, 3, "n", "fft2");
+        nVal = argcheck::expectedInteger(nv, 3, "n", "fft2");
     }
     return fft2Impl(X, mVal, nVal, /*dir=*/1, mr);
 }
@@ -162,8 +173,8 @@ Value ifft2(const Value &X, const Value &arg2, const Value &arg3, const Value &a
         throw Error("ifft2: requires 1 or 3 numeric arguments (got 2 — specify both m and n)",
                     0, 0, "ifft2", "", "numkit:ifft2:nargin");
     }
-    slots.optionalInt(mVal, "m");
-    slots.optionalInt(nVal, "n");
+    slots.optionalInt(mVal, "m", 0.0);
+    slots.optionalInt(nVal, "n", 0.0);
     slots.expectEnd("badOption");
 
     if (symmetric) {

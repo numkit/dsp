@@ -14,6 +14,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 #include <initializer_list>
 #include <vector>
@@ -316,7 +317,7 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_EQ(charOut.type(), ValueType::DOUBLE);
     ASSERT_EQ(charOut.numel(), 3u);
     EXPECT_DOUBLE_EQ(charOut.doubleData()[0], 7.0);
-    EXPECT_THROW(dsp::nextpow2(Value::structure(mr), mr), numkit::Error);
+    EXPECT_THROW(dsp::nextpow2(numkit::structs::create(mr), mr), numkit::Error);
 
     Value odd = makeRealRow(mr, {10.0, 20.0, 30.0, 40.0, 50.0});
     Value sh = dsp::fftshift(odd, Value(), mr);

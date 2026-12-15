@@ -20,6 +20,8 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/transform.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::dsp {
 
@@ -41,7 +43,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
     d.toPaddedArray(keel::MutArrayRef<keel::usize>(dimsArr, keel::as<keel::usize>(nd)), 1u);
     const keel::ArrayRef<keel::usize> dimsRef(dimsArr, keel::as<keel::usize>(nd));
 
-    return Value::transformByElemWidth(x, mr, [&]<class Elem>(keel::ArrayRef<Elem> sRef,
+    return transformByElemWidth(x, mr, [&]<class Elem>(keel::ArrayRef<Elem> sRef,
                                                              keel::MutArrayRef<Elem> dRef) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const keel::Error err = (dim == 0)
@@ -57,7 +59,7 @@ Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocat
 Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::Allocator *mr)
 {
     argcheck::requireFloat(x, "czt", "x", 1);
-    if (x.isEmpty()) return Value::complexMatrix(0, 0, mr);
+    if (x.isEmpty()) return createComplexMatrix(0, 0, mr);
 
     const bool isRowVec = (x.dims().ndim() == 2 && x.dims().rows() == 1 && x.dims().cols() > 1);
     keel::i32 mVal = keel::as<keel::i32>(isRowVec ? x.dims().cols() : x.dims().rows());
@@ -158,7 +160,7 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
 Value nextpow2(const Value &x, keel::Allocator *mr)
 {
     Value out;
-    if (Value::tryTransformSameRealNumeric(x, out, mr,
+    if (tryTransformSameRealNumeric(x, out, mr,
             [](const auto *src, auto *dst, keel::usize len) {
                 keel::vmath::next_pow2_exp(src, dst, len);
             })) {
@@ -168,17 +170,17 @@ Value nextpow2(const Value &x, keel::Allocator *mr)
     case ValueType::EMPTY:
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
     case ValueType::COMPLEX_SINGLE:
-        return Value::transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
+        return transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
             keel::vmath::next_pow2_exp<keel::c32>(x.complexSingleData(), dst, len);
         });
     case ValueType::COMPLEX:
-        return Value::transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
+        return transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
             keel::vmath::next_pow2_exp(x.complexData(), dst, len);
         });
     case ValueType::LOGICAL:
         return Value::like(x, ValueType::DOUBLE, mr);
     case ValueType::CHAR:
-        return Value::transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
+        return transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
             keel::vmath::convert<keel::u8, keel::f64>(
                 reinterpret_cast<const keel::u8 *>(x.charData()), dst, len);
             keel::vmath::next_pow2_exp(dst, dst, len);

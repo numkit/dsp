@@ -17,6 +17,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/value/value_type.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::dsp {
 
@@ -202,11 +203,11 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
         if (!res.is_ok())
             throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
         outs[0] = numkit::narrowDoubleToSingleIf(
-            Value::fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::COMPLEX, mr),
+            fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::COMPLEX, mr),
             wantSingle, mr);
         if (outs.size() > 1u) {
             outs[1] = numkit::narrowDoubleToSingleIf(
-                Value::fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::COMPLEX, mr),
+                fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::COMPLEX, mr),
                 wantSingle, mr);
         }
         return;
@@ -217,11 +218,11 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
         throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
 
     outs[0] = numkit::narrowDoubleToSingleIf(
-        Value::fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::DOUBLE, mr),
+        fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::DOUBLE, mr),
         wantSingle, mr);
     if (outs.size() > 1u) {
         outs[1] = numkit::narrowDoubleToSingleIf(
-            Value::fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::DOUBLE, mr),
+            fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::DOUBLE, mr),
             wantSingle, mr);
     }
 }

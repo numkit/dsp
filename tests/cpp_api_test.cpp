@@ -13,6 +13,7 @@
 #include <numkit/sys/lite_context.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_factory.hpp>
 
 #include <initializer_list>
 #include <vector>
@@ -153,7 +154,7 @@ TEST(DspCppApiTest, FftSignConventionAndImpulsePhaseRamp)
 
     constexpr keel::usize N = 1024;
     constexpr int d = 5;
-    Value H = Value::complexMatrix(N, 1, mr);
+    Value H = numkit::createComplexMatrix(N, 1, mr);
     for (keel::usize k = 0; k < N; ++k) {
         const double phase = -2.0 * keel::kPi * double(k) * double(d) / double(N);
         H.complexDataMut()[k] = keel::c64(keel::cos(phase), keel::sin(phase));
@@ -336,7 +337,7 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_DOUBLE_EQ(longPow.doubleData()[127], 7.0);
     EXPECT_DOUBLE_EQ(longPow.doubleData()[128], 8.0);
 
-    Value cxIn = Value::complexMatrix(1, 2, mr);
+    Value cxIn = numkit::createComplexMatrix(1, 2, mr);
     cxIn.complexDataMut()[0] = keel::c64(3.0, 4.0);
     cxIn.complexDataMut()[1] = keel::c64(0.0, -9.0);
     Value cxPow = dsp::nextpow2(cxIn, mr);
@@ -344,7 +345,7 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_DOUBLE_EQ(cxPow.doubleData()[0], 3.0);
     EXPECT_DOUBLE_EQ(cxPow.doubleData()[1], 4.0);
 
-    Value scxIn = Value::complexSingleMatrix(1, 2, mr);
+    Value scxIn = numkit::createComplexSingleMatrix(1, 2, mr);
     scxIn.complexSingleDataMut()[0] = keel::c32(3.0f, 4.0f);
     scxIn.complexSingleDataMut()[1] = keel::c32(-5.0f, 0.0f);
     Value scxPow = dsp::nextpow2(scxIn, mr);

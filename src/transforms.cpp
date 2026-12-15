@@ -86,11 +86,11 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
         const keel::usize N = x.numel();
         Value out = (R == 1u) ? Value::matrixUninit(1, M, ValueType::COMPLEX, mr)
                               : Value::matrixUninit(M, 1, ValueType::COMPLEX, mr);
-        const keel::MutArrayRef<keel::c64> outRef(out.complexDataMut(), M);
+        const keel::MutArrayRef<keel::c64> outRef(out.dataMut<keel::c64>(), M);
         if (x.isComplex()) {
-            keel::discard(stem::signal::czt(x.viewComplex(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
+            keel::discard(stem::signal::czt(coerce::viewComplex(x, arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
         } else {
-            keel::discard(stem::signal::czt(x.viewDouble(arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
+            keel::discard(stem::signal::czt(coerce::viewDouble(x, arena).slice(0, N), M, wVal, aVal, outRef, arena.allocator()));
         }
         return out;
     }
@@ -102,13 +102,13 @@ Value czt(const Value &x, const Value &m, const Value &w, const Value &a, keel::
     }
 
     Value out = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
-    const keel::MutMatRef<keel::c64> outMat({out.complexDataMut(), M * nCols}, M, nCols);
+    const keel::MutMatRef<keel::c64> outMat({out.dataMut<keel::c64>(), M * nCols}, M, nCols);
     if (x.isComplex()) {
         keel::discard(stem::signal::czt_batch(
-            keel::MatRef<keel::c64>(x.viewComplex(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
     } else {
         keel::discard(stem::signal::czt_batch(
-            keel::MatRef<keel::f64>(x.viewDouble(arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, arena), R, nCols), M, wVal, aVal, outMat, arena.allocator()));
     }
     return out;
 }
@@ -148,11 +148,11 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     Value Y = Value::forDimsUninit(outShape, ValueType::COMPLEX, mr);
     keel::discard(stem::signal::interpft_nd(
-        x.viewComplex(scratch),
+        coerce::viewComplex(x, scratch),
         keel::ArrayRef<keel::usize>(inDims, keel::as<keel::usize>(rank)),
         nOut,
         keel::as<keel::usize>(useDim - 1),
-        keel::MutArrayRef<keel::c64>(Y.complexDataMut(), Y.numel()),
+        keel::MutArrayRef<keel::c64>(Y.dataMut<keel::c64>(), Y.numel()),
         scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(detail::downgradeComplexIfAllReal(keel::move(Y), mr), wantSingle, mr);
 }
@@ -171,18 +171,18 @@ Value nextpow2(const Value &x, keel::Allocator *mr)
         return Value::matrix(0, 0, ValueType::DOUBLE, mr);
     case ValueType::COMPLEX_SINGLE:
         return transformTo<keel::f32>(x, mr, [&](keel::f32 *dst, keel::usize len) {
-            keel::vmath::next_pow2_exp<keel::c32>(x.complexSingleData(), dst, len);
+            keel::vmath::next_pow2_exp<keel::c32>(x.data<keel::c32>(), dst, len);
         });
     case ValueType::COMPLEX:
         return transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
-            keel::vmath::next_pow2_exp(x.complexData(), dst, len);
+            keel::vmath::next_pow2_exp(x.data<keel::c64>(), dst, len);
         });
     case ValueType::LOGICAL:
         return Value::like(x, ValueType::DOUBLE, mr);
     case ValueType::CHAR:
         return transformTo<keel::f64>(x, mr, [&](keel::f64 *dst, keel::usize len) {
             keel::vmath::convert<keel::u8, keel::f64>(
-                reinterpret_cast<const keel::u8 *>(x.charData()), dst, len);
+                reinterpret_cast<const keel::u8 *>(x.data<char>()), dst, len);
             keel::vmath::next_pow2_exp(dst, dst, len);
         });
     default:

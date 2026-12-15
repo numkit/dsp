@@ -34,17 +34,17 @@ Value promoteIfNonDoubleReal(const Value &v, keel::Allocator *mr)
 Value extractComplexPart(const Value &v, bool imagPart, keel::Allocator *mr)
 {
     Value out = Value::forDimsUninit(v.dims(), ValueType::DOUBLE, mr);
-    keel::f64 *od = out.doubleDataMut();
+    keel::f64 *od = out.dataMut<keel::f64>();
     const keel::usize n = v.numel();
     if (v.isComplex()) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto cv = v.viewComplex(scratch);
+        const auto cv = coerce::viewComplex(v, scratch);
         if (imagPart) keel::vmath::imag(cv.data(), od, n);
         else          keel::vmath::real(cv.data(), od, n);
     } else if (imagPart) {
         keel::fill_n(od, n, 0.0);
     } else {
-        v.copyAsDouble(od);
+        coerce::copyAsDouble(v, od);
     }
     return out;
 }
@@ -77,8 +77,8 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
         Value out = Value::matrix(outR, outC, ValueType::COMPLEX, mr);
         if (outR > 0u && outC > 0u) {
             keel::discard(stem::signal::filter_2d(
-                h.viewMatComplex(scratch), X.viewMatComplex(scratch), sh,
-                keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
+                coerce::viewMatComplex(h, scratch), coerce::viewMatComplex(X, scratch), sh,
+                keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), outR * outC}, outR, outC),
                 scratch.allocator()));
         }
         return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -87,8 +87,8 @@ Value filter2(const Value &h, const Value &X, const Value &shape, keel::Allocato
     Value out = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
     if (outR > 0u && outC > 0u) {
         keel::discard(stem::signal::filter_2d(
-            h.viewMatDouble(scratch), X.viewMatDouble(scratch), sh,
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
+            coerce::viewMatDouble(h, scratch), coerce::viewMatDouble(X, scratch), sh,
+            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outR * outC}, outR, outC),
             scratch.allocator()));
     }
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -125,9 +125,9 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
         Value out = Value::forDimsUninit(rr.dims(), ValueType::COMPLEX, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         keel::Array<keel::f64> re(nOut, scratch.allocator()), im(nOut, scratch.allocator());
-        keel::vmath::sub(rr.doubleData(), ii.doubleData(), re.data(), nOut);
-        keel::vmath::add(ri.doubleData(), ir.doubleData(), im.data(), nOut);
-        keel::vmath::pack_complex(re.data(), im.data(), out.complexDataMut(), nOut);
+        keel::vmath::sub(rr.data<keel::f64>(), ii.data<keel::f64>(), re.data(), nOut);
+        keel::vmath::add(ri.data<keel::f64>(), ir.data<keel::f64>(), im.data(), nOut);
+        keel::vmath::pack_complex(re.data(), im.data(), out.dataMut<keel::c64>(), nOut);
         return out;
     }
 
@@ -148,16 +148,16 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
         if (pureSingle3D) {
             Value outV = Value::matrix3dUninit(dstR, dstC, dstP, ValueType::SINGLE, mr);
             keel::discard(stem::signal::conv_3d_shaped(
-                keel::VolRef<keel::f32>({a.singleData(), M * N * Mp}, M, N, Mp),
-                keel::VolRef<keel::f32>({b.singleData(), P * Q * Pp}, P, Q, Pp), sh,
-                keel::MutVolRef<keel::f32>({outV.singleDataMut(), dstR * dstC * dstP}, dstR, dstC, dstP)));
+                keel::VolRef<keel::f32>({a.data<keel::f32>(), M * N * Mp}, M, N, Mp),
+                keel::VolRef<keel::f32>({b.data<keel::f32>(), P * Q * Pp}, P, Q, Pp), sh,
+                keel::MutVolRef<keel::f32>({outV.dataMut<keel::f32>(), dstR * dstC * dstP}, dstR, dstC, dstP)));
             return outV;
         }
         Value outV = Value::matrix3dUninit(dstR, dstC, dstP, ValueType::DOUBLE, mr);
         keel::discard(stem::signal::conv_3d_shaped(
-            keel::VolRef<keel::f64>({a.doubleData(), M * N * Mp}, M, N, Mp),
-            keel::VolRef<keel::f64>({b.doubleData(), P * Q * Pp}, P, Q, Pp), sh,
-            keel::MutVolRef<keel::f64>({outV.doubleDataMut(), dstR * dstC * dstP}, dstR, dstC, dstP)));
+            keel::VolRef<keel::f64>({a.data<keel::f64>(), M * N * Mp}, M, N, Mp),
+            keel::VolRef<keel::f64>({b.data<keel::f64>(), P * Q * Pp}, P, Q, Pp), sh,
+            keel::MutVolRef<keel::f64>({outV.dataMut<keel::f64>(), dstR * dstC * dstP}, dstR, dstC, dstP)));
         return numkit::narrowDoubleToSingleIf(outV, wantSingle, mr);
     }
 
@@ -174,9 +174,9 @@ Value convn(const Value &A, const Value &B, const Value &shape, keel::Allocator 
         return Value::matrix(0, 0, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
     Value outV = Value::matrixNDUninit(sout.data(), nd, ValueType::DOUBLE, mr);
     keel::discard(stem::signal::conv_nd_shaped(
-        {a.doubleData(), a.numel()}, sa.as_ref(),
-        {b.doubleData(), b.numel()}, sb.as_ref(), sh,
-        {outV.doubleDataMut(), outV.numel()}, scratch.allocator()));
+        {a.data<keel::f64>(), a.numel()}, sa.as_ref(),
+        {b.data<keel::f64>(), b.numel()}, sb.as_ref(), sh,
+        {outV.dataMut<keel::f64>(), outV.numel()}, scratch.allocator()));
     return numkit::narrowDoubleToSingleIf(outV, wantSingle, mr);
 }
 

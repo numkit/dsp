@@ -58,8 +58,8 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
                                              : Value::matrix(outR, outC, ValueType::COMPLEX, mr);
         if (outR > 0u && outC > 0u) {
             keel::discard(stem::signal::conv_2d_shaped(
-                A.viewMatComplex(scratch), B.viewMatComplex(scratch), sh,
-                keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
+                coerce::viewMatComplex(A, scratch), coerce::viewMatComplex(B, scratch), sh,
+                keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), outR * outC}, outR, outC),
                 scratch.allocator()));
         }
         return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -69,8 +69,8 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
                                          : Value::matrix(outR, outC, ValueType::DOUBLE, mr);
     if (outR > 0u && outC > 0u) {
         keel::discard(stem::signal::conv_2d_shaped(
-            A.viewMatDouble(scratch), B.viewMatDouble(scratch), sh,
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
+            coerce::viewMatDouble(A, scratch), coerce::viewMatDouble(B, scratch), sh,
+            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outR * outC}, outR, outC),
             scratch.allocator()));
     }
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -104,8 +104,8 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
                                              : Value::matrix(outR, outC, ValueType::COMPLEX, mr);
         if (outR > 0u && outC > 0u) {
             keel::discard(stem::signal::conv_2d_separable(
-                u.viewComplex(scratch), v.viewComplex(scratch), A.viewMatComplex(scratch), sh,
-                keel::MutMatRef<keel::c64>({out.complexDataMut(), outR * outC}, outR, outC),
+                coerce::viewComplex(u, scratch), coerce::viewComplex(v, scratch), coerce::viewMatComplex(A, scratch), sh,
+                keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), outR * outC}, outR, outC),
                 scratch.allocator()));
         }
         return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -115,8 +115,8 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
                                          : Value::matrix(outR, outC, ValueType::DOUBLE, mr);
     if (outR > 0u && outC > 0u) {
         keel::discard(stem::signal::conv_2d_separable(
-            u.viewDouble(scratch), v.viewDouble(scratch), A.viewMatDouble(scratch), sh,
-            keel::MutMatRef<keel::f64>({out.doubleDataMut(), outR * outC}, outR, outC),
+            coerce::viewDouble(u, scratch), coerce::viewDouble(v, scratch), coerce::viewMatDouble(A, scratch), sh,
+            keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outR * outC}, outR, outC),
             scratch.allocator()));
     }
     return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
@@ -147,8 +147,8 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
                       : Value::matrix(outLen, 1, ValueType::COMPLEX, mr));
         if (outLen > 0u) {
             keel::discard(stem::signal::conv_1d_shaped(
-                u.viewComplex(scratch), v.viewComplex(scratch), sh,
-                {rc.complexDataMut(), outLen}, scratch.allocator()));
+                coerce::viewComplex(u, scratch), coerce::viewComplex(v, scratch), sh,
+                {rc.dataMut<keel::c64>(), outLen}, scratch.allocator()));
         }
         return numkit::narrowDoubleToSingleIf(rc, wantSingle, mr);
     }
@@ -160,8 +160,8 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
                   : Value::matrix(outLen, 1, ValueType::DOUBLE, mr));
     if (outLen > 0u) {
         keel::discard(stem::signal::conv_1d_shaped(
-            u.viewDouble(scratch), v.viewDouble(scratch), sh,
-            {r.doubleDataMut(), outLen}, scratch.allocator()));
+            coerce::viewDouble(u, scratch), coerce::viewDouble(v, scratch), sh,
+            {r.dataMut<keel::f64>(), outLen}, scratch.allocator()));
     }
     return numkit::narrowDoubleToSingleIf(r, wantSingle, mr);
 }
@@ -199,7 +199,7 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
                              || u.type() == ValueType::COMPLEX_SINGLE || v.type() == ValueType::COMPLEX_SINGLE);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (u.isComplex() || v.isComplex()) {
-        auto res = stem::signal::deconv(u.viewComplex(scratch), v.viewComplex(scratch), scratch.allocator());
+        auto res = stem::signal::deconv(coerce::viewComplex(u, scratch), coerce::viewComplex(v, scratch), scratch.allocator());
         if (!res.is_ok())
             throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
         outs[0] = numkit::narrowDoubleToSingleIf(
@@ -213,7 +213,7 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
         return;
     }
 
-    auto res = stem::signal::deconv(u.viewDouble(scratch), v.viewDouble(scratch), scratch.allocator());
+    auto res = stem::signal::deconv(coerce::viewDouble(u, scratch), coerce::viewDouble(v, scratch), scratch.allocator());
     if (!res.is_ok())
         throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
 

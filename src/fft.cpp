@@ -34,12 +34,12 @@ Value downgradeComplexIfAllReal(Value &&result, keel::Allocator *mr)
 {
     const keel::usize total = result.numel();
     if (total == 0u) return numkit::createLikeUninit(result, ValueType::DOUBLE, mr);
-    const keel::c64 *srcCx = result.complexData();
+    const keel::c64 *srcCx = result.data<keel::c64>();
     if (keel::vmath::max_abs_imag(srcCx, total) > 1e-10)
         return keel::move(result);
 
     Value realOut = numkit::createLikeUninit(result, ValueType::DOUBLE, mr);
-    keel::f64 *dstRe = realOut.doubleDataMut();
+    keel::f64 *dstRe = realOut.dataMut<keel::f64>();
 #if defined(NUMKIT_WITH_THREADS)
     keel::parallel_for(total, 65536u,
         [=](keel::usize beg, keel::usize end) {
@@ -66,7 +66,7 @@ void fftAlongDimInPlaceComplex(Value &y, keel::i32 dim, keel::i32 dir, keel::All
     if (!layoutRes.is_ok())
         throw Error("fft: invalid batch layout", 0, 0, "fft", "", "numkit:fft:invalidLayout");
 
-    keel::c64 *buf = y.complexDataMut();
+    keel::c64 *buf = y.dataMut<keel::c64>();
     const keel::usize n = y.numel();
     const auto kdir = (dir == +1) ? keel::fft::FftDirection::Forward
                                   : keel::fft::FftDirection::Inverse;
@@ -113,25 +113,25 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
         throw Error("fft: invalid batch layout", 0, 0, "fft", "", "numkit:fft:invalidLayout");
     const auto &layout = *layoutRes;
 
-    keel::MutArrayRef<keel::c64> dstRef(result.complexDataMut(), result.numel());
+    keel::MutArrayRef<keel::c64> dstRef(result.dataMut<keel::c64>(), result.numel());
     keel::Error fftErr;
     if (x.isComplex()) {
         const auto kdir = (dir == +1) ? keel::fft::FftDirection::Forward
                                       : keel::fft::FftDirection::Inverse;
         fftErr = keel::fft::fft_batch(
-            keel::ArrayRef<keel::c64>(x.complexData(), x.numel()),
+            keel::ArrayRef<keel::c64>(x.data<keel::c64>(), x.numel()),
             layout, kdir, keel::fft::FftNormalization::Backward, dstRef, mr);
     } else if (dir == +1) {
         fftErr = keel::fft::fft_batch_real(
-            keel::ArrayRef<keel::f64>(x.doubleData(), x.numel()),
+            keel::ArrayRef<keel::f64>(x.data<keel::f64>(), x.numel()),
             layout, keel::fft::FftNormalization::Backward, dstRef, mr);
     } else {
         fftErr = keel::fft::fft_batch_real(
-            keel::ArrayRef<keel::f64>(x.doubleData(), x.numel()),
+            keel::ArrayRef<keel::f64>(x.data<keel::f64>(), x.numel()),
             layout, keel::fft::FftNormalization::None, dstRef, mr);
         if (fftErr.is_ok()) {
             const keel::f64 invN = 1.0 / keel::as<keel::f64>(outAxisLen);
-            keel::c64 *out = result.complexDataMut();
+            keel::c64 *out = result.dataMut<keel::c64>();
             const keel::usize total = result.numel();
 #if defined(NUMKIT_WITH_THREADS)
             keel::parallel_for(total, 65536u,
@@ -179,15 +179,15 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
+    const keel::ArrayRef<keel::c64> xView = coerce::viewComplex(X, scratch);
     keel::discard(keel::fft::enforce_hermitian_col_major<keel::f64>(
         xView, R, C, L, keel::as<keel::u8>(useDim - 1),
-        keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel())));
+        keel::MutArrayRef<keel::c64>(Xh.dataMut<keel::c64>(), Xh.numel())));
 
     Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
     if (!Y.isComplex()) return numkit::narrowDoubleToSingleIf(Y, wantSingle, mr);
     Value re = Value::matrixUninit(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
-    keel::vmath::real(Y.complexData(), re.doubleDataMut(), Y.numel());
+    keel::vmath::real(Y.data<keel::c64>(), re.dataMut<keel::f64>(), Y.numel());
     return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 

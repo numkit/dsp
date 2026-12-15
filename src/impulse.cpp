@@ -8,6 +8,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/coercions.hpp>
 
 #include "dsp_internal.hpp"
 
@@ -43,7 +44,7 @@ Value impulseImpl(const Value &b, const Value &a, const Value &t, keel::Allocato
         tRef = defaultT.as_ref();
     } else {
         argcheck::requireNumericOrLogical(t, "impulse", "t", 3, argcheck::Attr::Real);
-        tRef = t.viewDouble(scratch);
+        tRef = coerce::viewDouble(t, scratch);
     }
 
     const keel::usize nT = tRef.size();
@@ -54,8 +55,8 @@ Value impulseImpl(const Value &b, const Value &a, const Value &t, keel::Allocato
     if (!b.isComplex() && !a.isComplex()) {
         Value h = Value::matrixUninit(nT, 1u, ValueType::DOUBLE, mr);
         const keel::Error err = stem::signal::analog_impulse_response(
-            b.viewDouble(scratch), a.viewDouble(scratch), tRef,
-            keel::MutArrayRef<keel::f64>(h.doubleDataMut(), nT), scratch.allocator());
+            coerce::viewDouble(b, scratch), coerce::viewDouble(a, scratch), tRef,
+            keel::MutArrayRef<keel::f64>(h.dataMut<keel::f64>(), nT), scratch.allocator());
         if (!err.is_ok()) {
             throw Error("impulse: invalid transfer function denominator",
                         0, 0, "impulse", "", "numkit:impulse:failed");
@@ -65,8 +66,8 @@ Value impulseImpl(const Value &b, const Value &a, const Value &t, keel::Allocato
 
     Value h = Value::matrixUninit(nT, 1u, ValueType::COMPLEX, mr);
     const keel::Error err = stem::signal::analog_impulse_response(
-        b.viewComplex(scratch), a.viewComplex(scratch), tRef, false,
-        keel::MutArrayRef<keel::c64>(h.complexDataMut(), nT), scratch.allocator());
+        coerce::viewComplex(b, scratch), coerce::viewComplex(a, scratch), tRef, false,
+        keel::MutArrayRef<keel::c64>(h.dataMut<keel::c64>(), nT), scratch.allocator());
     if (!err.is_ok()) {
         throw Error("impulse: invalid transfer function denominator",
                     0, 0, "impulse", "", "numkit:impulse:failed");

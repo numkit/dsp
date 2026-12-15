@@ -71,14 +71,14 @@ Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::A
         return numkit::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::ArrayRef<keel::c64> xView = X.viewComplex(scratch);
+    const keel::ArrayRef<keel::c64> xView = coerce::viewComplex(X, scratch);
     keel::discard(keel::fft::enforce_hermitian_2d_col_major<keel::f64>(
         xView, R, C, outR, outC,
-        keel::MutArrayRef<keel::c64>(Xh.complexDataMut(), Xh.numel())));
+        keel::MutArrayRef<keel::c64>(Xh.dataMut<keel::c64>(), Xh.numel())));
     Value y = fft2Impl(Xh, mVal, nVal, /*dir=*/-1, mr);
     if (!y.isComplex()) return numkit::narrowDoubleToSingleIf(y, wantSingle, mr);
     Value re = Value::matrixUninit(y.dims().rows(), y.dims().cols(), ValueType::DOUBLE, mr);
-    keel::vmath::real(y.complexData(), re.doubleDataMut(), y.numel());
+    keel::vmath::real(y.data<keel::c64>(), re.dataMut<keel::f64>(), y.numel());
     return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
@@ -122,13 +122,13 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
                                   : keel::fft::FftDirection::Inverse;
     const keel::ArrayRef<keel::usize> inDimsRef(inDims, keel::as<keel::usize>(rank));
     const keel::ArrayRef<keel::usize> outDimsRef(outDims, keel::as<keel::usize>(rank));
-    const keel::MutArrayRef<keel::c64> dstRef(Y.complexDataMut(), Y.numel());
+    const keel::MutArrayRef<keel::c64> dstRef(Y.dataMut<keel::c64>(), Y.numel());
     const keel::Error err = x.isComplex()
         ? keel::fft::fft_nd_col_major(
-              keel::ArrayRef<keel::c64>(x.complexData(), x.numel()), inDimsRef, kdir,
+              keel::ArrayRef<keel::c64>(x.data<keel::c64>(), x.numel()), inDimsRef, kdir,
               keel::fft::FftNormalization::Backward, dstRef, outDimsRef, mr)
         : keel::fft::fft_nd_real_col_major(
-              keel::ArrayRef<keel::f64>(x.doubleData(), x.numel()), inDimsRef, kdir,
+              keel::ArrayRef<keel::f64>(x.data<keel::f64>(), x.numel()), inDimsRef, kdir,
               keel::fft::FftNormalization::Backward, dstRef, outDimsRef, mr);
     if (!err.is_ok()) {
         throw Error(keel::format("{}: N-D transform failed", fn),
@@ -208,8 +208,8 @@ Value ifftn(const Value &X, const Value &sz, const Value &symflag, keel::Allocat
     if (symmetric && out.isComplex()) {
         const bool isS = (out.type() == ValueType::COMPLEX_SINGLE);
         Value re = numkit::createLikeUninit(out, isS ? ValueType::SINGLE : ValueType::DOUBLE, mr);
-        if (isS) keel::vmath::real(out.complexSingleData(), re.singleDataMut(), out.numel());
-        else     keel::vmath::real(out.complexData(), re.doubleDataMut(), out.numel());
+        if (isS) keel::vmath::real(out.data<keel::c32>(), re.dataMut<keel::f32>(), out.numel());
+        else     keel::vmath::real(out.data<keel::c64>(), re.dataMut<keel::f64>(), out.numel());
         return re;
     }
     return out;

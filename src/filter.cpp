@@ -54,7 +54,7 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (a.viewComplex(scratch)[0] == keel::c64(0.0, 0.0)) {
+    if (coerce::viewComplex(a, scratch)[0] == keel::c64(0.0, 0.0)) {
         throw Error("filter: first denominator coefficient a(1) must be non-zero (got 0).",
                     0, 0, "filter", "", "numkit:filter:zeroLead");
     }
@@ -120,17 +120,17 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
     };
 
     if (isCplx) {
-        const keel::ArrayRef<keel::c64> ziRef = hasZi ? zi.viewComplex(scratch)
+        const keel::ArrayRef<keel::c64> ziRef = hasZi ? coerce::viewComplex(zi, scratch)
                                                       : keel::ArrayRef<keel::c64>{};
-        runScalarType(keel::c64{}, ValueType::COMPLEX, b.viewComplex(scratch),
-                      a.viewComplex(scratch), x.viewComplex(scratch), ziRef);
+        runScalarType(keel::c64{}, ValueType::COMPLEX, coerce::viewComplex(b, scratch),
+                      coerce::viewComplex(a, scratch), coerce::viewComplex(x, scratch), ziRef);
         return;
     }
 
-    const keel::ArrayRef<keel::f64> ziRef = hasZi ? zi.viewDouble(scratch)
+    const keel::ArrayRef<keel::f64> ziRef = hasZi ? coerce::viewDouble(zi, scratch)
                                                   : keel::ArrayRef<keel::f64>{};
-    runScalarType(keel::f64{}, ValueType::DOUBLE, b.viewDouble(scratch),
-                  a.viewDouble(scratch), x.viewDouble(scratch), ziRef);
+    runScalarType(keel::f64{}, ValueType::DOUBLE, coerce::viewDouble(b, scratch),
+                  coerce::viewDouble(a, scratch), coerce::viewDouble(x, scratch), ziRef);
 }
 
 Value filter(const Value &b, const Value &a, const Value &x, const Value &zi, const Value &dim,
@@ -146,7 +146,7 @@ namespace {
 Value filtfiltRealDouble(const Value &b, const Value &a, const Value &x, keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     Value r = numkit::createLikeUninit(x, ValueType::DOUBLE, mr);
     if (xv.empty()) return r;
 
@@ -154,17 +154,17 @@ Value filtfiltRealDouble(const Value &b, const Value &a, const Value &x, keel::A
     const keel::usize sigLen = isVec ? x.numel() : x.dims().rows();
     const keel::usize nSig = (sigLen > 0u) ? (x.numel() / sigLen) : 0u;
     keel::MatRef<keel::f64> xMat(xv, sigLen, nSig);
-    keel::MutMatRef<keel::f64> yMat({r.doubleDataMut(), x.numel()}, sigLen, nSig);
+    keel::MutMatRef<keel::f64> yMat({r.dataMut<keel::f64>(), x.numel()}, sigLen, nSig);
 
     const bool isSos = (b.dims().ndim() == 2u && b.dims().cols() == 6u && b.dims().rows() > 1u);
     if (isSos) {
         const keel::usize lSec = b.dims().rows();
-        const auto sosView = b.viewDouble(scratch);
+        const auto sosView = coerce::viewDouble(b, scratch);
         keel::Array<keel::f64> gVec(scratch.allocator());
         if (a.isScalar()) {
             gVec.push_back(a.toScalar());
         } else if (!a.isEmpty()) {
-            const auto gv = a.viewDouble(scratch);
+            const auto gv = coerce::viewDouble(a, scratch);
             gVec = keel::Array<keel::f64>::from(gv, scratch.allocator());
         }
         const keel::Error err = stem::signal::filtfilt_sos_cols(
@@ -177,8 +177,8 @@ Value filtfiltRealDouble(const Value &b, const Value &a, const Value &x, keel::A
         return r;
     }
 
-    const auto bv = b.viewDouble(scratch);
-    const auto av = a.viewDouble(scratch);
+    const auto bv = coerce::viewDouble(b, scratch);
+    const auto av = coerce::viewDouble(a, scratch);
     if (av.empty() || av[0] == 0.0)
         throw Error("filtfilt: a(1) must be nonzero", 0, 0, "filtfilt", "", "numkit:filtfilt:zeroLead");
 
@@ -208,12 +208,12 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
         Value xRe = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
         Value xIm = Value::matrixUninit(x.dims().rows(), x.dims().cols(), ValueType::DOUBLE, mr);
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto xv = x.viewComplex(scratch);
-        keel::vmath::unpack_complex(xv.data(), xRe.doubleDataMut(), xIm.doubleDataMut(), nx);
+        const auto xv = coerce::viewComplex(x, scratch);
+        keel::vmath::unpack_complex(xv.data(), xRe.dataMut<keel::f64>(), xIm.dataMut<keel::f64>(), nx);
         Value yRe = filtfiltRealDouble(b, a, xRe, scratch.allocator());
         Value yIm = filtfiltRealDouble(b, a, xIm, scratch.allocator());
         Value out = numkit::createLikeUninit(x, ValueType::COMPLEX, mr);
-        keel::vmath::pack_complex(yRe.doubleData(), yIm.doubleData(), out.complexDataMut(), nx);
+        keel::vmath::pack_complex(yRe.data<keel::f64>(), yIm.data<keel::f64>(), out.dataMut<keel::c64>(), nx);
         return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
     }
 

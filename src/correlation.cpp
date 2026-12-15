@@ -18,6 +18,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::dsp {
 
@@ -102,22 +103,22 @@ void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Va
         Value rOut = Value::matrixUninit(outLen, outCols, vt, mr);
         Value lOut = wantLags ? Value::matrixUninit(1u, outLen, ValueType::DOUBLE, mr) : Value();
         keel::MutArrayRef<keel::f64> lagsRef = wantLags
-            ? keel::MutArrayRef<keel::f64>(lOut.doubleDataMut(), outLen)
+            ? keel::MutArrayRef<keel::f64>(lOut.dataMut<keel::f64>(), outLen)
             : keel::MutArrayRef<keel::f64>{};
         if (outLen > 0u && cols > 0u) {
             keel::ArenaTemp scratch = keel::get_scratch(mr);
             if (isCplx) {
                 keel::discard(stem::signal::xcorr_matrix_auto(
-                    keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), args.maxlag, args.scale,
+                    keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), rows, cols), args.maxlag, args.scale,
                     IsXcov,
-                    keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(rOut.complexDataMut(), outLen * outCols),
+                    keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(rOut.dataMut<keel::c64>(), outLen * outCols),
                                                outLen, outCols),
                     lagsRef, scratch.allocator()));
             } else {
                 keel::discard(stem::signal::xcorr_matrix_auto(
-                    keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols), args.maxlag, args.scale,
+                    keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), rows, cols), args.maxlag, args.scale,
                     IsXcov,
-                    keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(rOut.doubleDataMut(), outLen * outCols),
+                    keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(rOut.dataMut<keel::f64>(), outLen * outCols),
                                                outLen, outCols),
                     lagsRef, scratch.allocator()));
             }
@@ -138,27 +139,27 @@ void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Va
                          : Value::matrix(1, outLen, ValueType::DOUBLE, mr))
         : Value();
     keel::MutArrayRef<keel::f64> lagsRef = wantLags
-        ? keel::MutArrayRef<keel::f64>(lOut.doubleDataMut(), outLen)
+        ? keel::MutArrayRef<keel::f64>(lOut.dataMut<keel::f64>(), outLen)
         : keel::MutArrayRef<keel::f64>{};
 
     if (outLen > 0u) {
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         if (isCplx) {
-            keel::MutArrayRef<keel::c64> rRef(rOut.complexDataMut(), outLen);
+            keel::MutArrayRef<keel::c64> rRef(rOut.dataMut<keel::c64>(), outLen);
             if constexpr (IsXcov) {
-                keel::discard(stem::signal::xcov(x.viewComplex(scratch), y.viewComplex(scratch),
+                keel::discard(stem::signal::xcov(coerce::viewComplex(x, scratch), coerce::viewComplex(y, scratch),
                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             } else {
-                keel::discard(stem::signal::xcorr(x.viewComplex(scratch), y.viewComplex(scratch),
+                keel::discard(stem::signal::xcorr(coerce::viewComplex(x, scratch), coerce::viewComplex(y, scratch),
                                           args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             }
         } else {
-            keel::MutArrayRef<keel::f64> rRef(rOut.doubleDataMut(), outLen);
+            keel::MutArrayRef<keel::f64> rRef(rOut.dataMut<keel::f64>(), outLen);
             if constexpr (IsXcov) {
-                keel::discard(stem::signal::xcov(x.viewDouble(scratch), y.viewDouble(scratch),
+                keel::discard(stem::signal::xcov(coerce::viewDouble(x, scratch), coerce::viewDouble(y, scratch),
                                          args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             } else {
-                keel::discard(stem::signal::xcorr(x.viewDouble(scratch), y.viewDouble(scratch),
+                keel::discard(stem::signal::xcorr(coerce::viewDouble(x, scratch), coerce::viewDouble(y, scratch),
                                           args.maxlag, args.scale, rRef, lagsRef, scratch.allocator()));
             }
         }

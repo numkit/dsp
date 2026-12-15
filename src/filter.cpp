@@ -115,8 +115,8 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
         keel::discard(stem::signal::filter_df2t_bno(
             bv, av, xv, B, sigLen, O, ziRef,
             keel::MutArrayRef<T>(dst, nx), zfRef, scratch.allocator()));
-        outs[0] = numkit::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
-        if (wantZf) outs[1] = numkit::narrowDoubleToSingleIf(keel::move(zfv), wantSingle, mr);
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
+        if (wantZf) outs[1] = numkit::coerce::narrowDoubleToSingleIf(keel::move(zfv), wantSingle, mr);
     };
 
     if (isCplx) {
@@ -214,11 +214,11 @@ Value filtfilt(const Value &b, const Value &a, const Value &x, keel::Allocator *
         Value yIm = filtfiltRealDouble(b, a, xIm, scratch.allocator());
         Value out = numkit::createLikeUninit(x, ValueType::COMPLEX, mr);
         keel::vmath::pack_complex(yRe.data<keel::f64>(), yIm.data<keel::f64>(), out.dataMut<keel::c64>(), nx);
-        return numkit::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(keel::move(out), wantSingle, mr);
     }
 
     Value r = filtfiltRealDouble(b, a, x, mr);
-    return numkit::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(keel::move(r), wantSingle, mr);
 }
 
 } // namespace numkit::dsp

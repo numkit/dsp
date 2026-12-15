@@ -154,7 +154,7 @@ Value interpft(const Value &x, const Value &n, const Value &dim, keel::Allocator
         keel::as<keel::usize>(useDim - 1),
         keel::MutArrayRef<keel::c64>(Y.dataMut<keel::c64>(), Y.numel()),
         scratch.allocator()));
-    return numkit::narrowDoubleToSingleIf(detail::downgradeComplexIfAllReal(keel::move(Y), mr), wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(detail::downgradeComplexIfAllReal(keel::move(Y), mr), wantSingle, mr);
 }
 
 Value nextpow2(const Value &x, keel::Allocator *mr)

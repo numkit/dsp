@@ -83,7 +83,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
 {
     const bool wantSingle = preserveSingle
         && (x_in.type() == ValueType::SINGLE || x_in.type() == ValueType::COMPLEX_SINGLE);
-    const Value x = numkit::widenToFloat64(x_in, mr);
+    const Value x = numkit::coerce::widenToFloat64(x_in, mr);
     const auto &d = x.dims();
     const keel::i32 rank = keel::max<keel::i32>(dim, d.ndim());
 
@@ -149,7 +149,7 @@ Value fftAlongDim(const Value &x_in, keel::usize N_req, keel::i32 dim, keel::i32
     Value out = (dir == -1 && downgradeReal)
         ? downgradeComplexIfAllReal(keel::move(result), mr)
         : keel::move(result);
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Allocator *mr)
@@ -175,7 +175,7 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
     Value Xh = Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr);
     if (Xh.numel() == 0u) {
         Value emptyOut = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
-        return numkit::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -185,10 +185,10 @@ Value ifftSymmetricImpl(const Value &X, keel::i32 n, keel::i32 dim, keel::Alloca
         keel::MutArrayRef<keel::c64>(Xh.dataMut<keel::c64>(), Xh.numel())));
 
     Value Y = fftAlongDim(Xh, L, useDim, /*dir=*/-1, mr, true, /*preserveSingle=*/false);
-    if (!Y.isComplex()) return numkit::narrowDoubleToSingleIf(Y, wantSingle, mr);
+    if (!Y.isComplex()) return numkit::coerce::narrowDoubleToSingleIf(Y, wantSingle, mr);
     Value re = Value::matrixUninit(Y.dims().rows(), Y.dims().cols(), ValueType::DOUBLE, mr);
     keel::vmath::real(Y.data<keel::c64>(), re.dataMut<keel::f64>(), Y.numel());
-    return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
 } // namespace detail

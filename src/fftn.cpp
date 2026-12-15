@@ -43,15 +43,15 @@ Value fft2Impl(const Value &X, keel::i32 m, keel::i32 n, keel::i32 dir, keel::Al
     const keel::usize N = (n < 0) ? 0u : keel::as<keel::usize>(n);
     Value Y = detail::fftAlongDim(X, M, 1, dir, mr, /*downgradeReal=*/false, /*preserveSingle=*/false);
     if (Y.isEmpty() || Y.numel() == 0u)
-        return numkit::narrowDoubleToSingleIf(Y, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(Y, wantSingle, mr);
     const keel::usize curCols = (Y.dims().ndim() >= 2) ? Y.dims().dim(1) : 1u;
     if (Y.isComplex() && (N == 0u || N == curCols)) {
         detail::fftAlongDimInPlaceComplex(Y, 2, dir, mr);
         Value out = (dir == -1) ? detail::downgradeComplexIfAllReal(keel::move(Y), mr) : keel::move(Y);
-        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
     Value out = detail::fftAlongDim(Y, N, 2, dir, mr, /*downgradeReal=*/(dir == -1), /*preserveSingle=*/false);
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::Allocator *mr)
@@ -68,7 +68,7 @@ Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::A
     Value Xh = Value::matrixUninit(outR, outC, ValueType::COMPLEX, mr);
     if (Xh.numel() == 0u) {
         Value emptyOut = fft2Impl(Xh, mVal, nVal, /*dir=*/-1, mr);
-        return numkit::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(emptyOut, wantSingle, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const keel::ArrayRef<keel::c64> xView = coerce::viewComplex(X, scratch);
@@ -76,10 +76,10 @@ Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::A
         xView, R, C, outR, outC,
         keel::MutArrayRef<keel::c64>(Xh.dataMut<keel::c64>(), Xh.numel())));
     Value y = fft2Impl(Xh, mVal, nVal, /*dir=*/-1, mr);
-    if (!y.isComplex()) return numkit::narrowDoubleToSingleIf(y, wantSingle, mr);
+    if (!y.isComplex()) return numkit::coerce::narrowDoubleToSingleIf(y, wantSingle, mr);
     Value re = Value::matrixUninit(y.dims().rows(), y.dims().cols(), ValueType::DOUBLE, mr);
     keel::vmath::real(y.data<keel::c64>(), re.dataMut<keel::f64>(), y.numel());
-    return numkit::narrowDoubleToSingleIf(re, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
 void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<keel::usize> &dst,
@@ -101,7 +101,7 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
     }
 
     const bool wantSingle = (X.type() == ValueType::SINGLE || X.type() == ValueType::COMPLEX_SINGLE);
-    const Value x = numkit::widenToFloat64(X, mr);
+    const Value x = numkit::coerce::widenToFloat64(X, mr);
 
     const keel::i32 rank = x.dims().ndim();
     keel::usize inDims[Dims::kMaxRank];
@@ -135,7 +135,7 @@ Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, co
                     0, 0, fn, "", "numkit:fftn:failed");
     }
     Value out = (dir == -1) ? detail::downgradeComplexIfAllReal(keel::move(Y), mr) : keel::move(Y);
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 } // namespace

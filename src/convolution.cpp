@@ -62,7 +62,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
                 keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), outR * outC}, outR, outC),
                 scratch.allocator()));
         }
-        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -73,7 +73,7 @@ Value conv2MatrixImpl(const Value &A, const Value &B, const Value &shapeVal, kee
             keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outR * outC}, outR, outC),
             scratch.allocator()));
     }
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const Value &shapeVal,
@@ -108,7 +108,7 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
                 keel::MutMatRef<keel::c64>({out.dataMut<keel::c64>(), outR * outC}, outR, outC),
                 scratch.allocator()));
         }
-        return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
     }
 
     Value out = (outR > 0u && outC > 0u) ? Value::matrixUninit(outR, outC, ValueType::DOUBLE, mr)
@@ -119,7 +119,7 @@ Value conv2SeparableImpl(const Value &u, const Value &v, const Value &A, const V
             keel::MutMatRef<keel::f64>({out.dataMut<keel::f64>(), outR * outC}, outR, outC),
             scratch.allocator()));
     }
-    return numkit::narrowDoubleToSingleIf(out, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(out, wantSingle, mr);
 }
 
 } // namespace
@@ -150,7 +150,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
                 coerce::viewComplex(u, scratch), coerce::viewComplex(v, scratch), sh,
                 {rc.dataMut<keel::c64>(), outLen}, scratch.allocator()));
         }
-        return numkit::narrowDoubleToSingleIf(rc, wantSingle, mr);
+        return numkit::coerce::narrowDoubleToSingleIf(rc, wantSingle, mr);
     }
 
     Value r = (outLen > 0u)
@@ -163,7 +163,7 @@ Value conv(const Value &u, const Value &v, const Value &shape, keel::Allocator *
             coerce::viewDouble(u, scratch), coerce::viewDouble(v, scratch), sh,
             {r.dataMut<keel::f64>(), outLen}, scratch.allocator()));
     }
-    return numkit::narrowDoubleToSingleIf(r, wantSingle, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(r, wantSingle, mr);
 }
 
 Value conv2(const Value &arg1, const Value &arg2, const Value &arg3, const Value &arg4,
@@ -202,11 +202,11 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
         auto res = stem::signal::deconv(coerce::viewComplex(u, scratch), coerce::viewComplex(v, scratch), scratch.allocator());
         if (!res.is_ok())
             throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
-        outs[0] = numkit::narrowDoubleToSingleIf(
+        outs[0] = numkit::coerce::narrowDoubleToSingleIf(
             fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::COMPLEX, mr),
             wantSingle, mr);
         if (outs.size() > 1u) {
-            outs[1] = numkit::narrowDoubleToSingleIf(
+            outs[1] = numkit::coerce::narrowDoubleToSingleIf(
                 fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::COMPLEX, mr),
                 wantSingle, mr);
         }
@@ -217,11 +217,11 @@ void deconv(const Value &u, const Value &v, const Value & /*arg3*/,
     if (!res.is_ok())
         throw Error("deconv: leading coefficient is zero", 0, 0, "deconv", "", "numkit:deconv:zeroLead");
 
-    outs[0] = numkit::narrowDoubleToSingleIf(
+    outs[0] = numkit::coerce::narrowDoubleToSingleIf(
         fromBuffer(makeVecDims(res->q.size()), res->q.as_ref(), ValueType::DOUBLE, mr),
         wantSingle, mr);
     if (outs.size() > 1u) {
-        outs[1] = numkit::narrowDoubleToSingleIf(
+        outs[1] = numkit::coerce::narrowDoubleToSingleIf(
             fromBuffer(makeVecDims(res->r.size()), res->r.as_ref(), ValueType::DOUBLE, mr),
             wantSingle, mr);
     }

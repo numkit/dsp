@@ -82,15 +82,15 @@ Value ifft2SymmetricImpl(const Value &X, keel::i32 mVal, keel::i32 nVal, keel::A
     return numkit::coerce::narrowDoubleToSingleIf(re, wantSingle, mr);
 }
 
-void extractSizeArg(const Value &v, const char *fn, const char *id, keel::Array<keel::usize> &dst,
+void extractSizeArg(const Value &v, keel::StringRef fn, keel::StringRef id, keel::Array<keel::usize> &dst,
                     keel::Allocator *mr)
 {
     argcheck::requireNumericOrLogical(v, fn, "sz", 2);
     argcheck::extractPositiveSizeVector(v, fn, id, dst, mr);
 }
 
-Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, const char *fn,
-               const char *badSizeId, keel::Allocator *mr)
+Value fftnImpl(const Value &X, keel::ArrayRef<keel::usize> sz, keel::i32 dir, keel::StringRef fn,
+               keel::StringRef badSizeId, keel::Allocator *mr)
 {
     if (X.isEmpty()) return X;
     const keel::i32 effNdim = keel::max<keel::i32>(2, X.dims().ndim());

@@ -46,7 +46,7 @@ void filter(const Value &b, const Value &a, const Value &x, const Value &zi,
 
     if (!b.isNonEmptyVector() || !a.isNonEmptyVector()) {
         const Value &bad = b.isNonEmptyVector() ? a : b;
-        const char *name = b.isNonEmptyVector() ? "a" : "b";
+        const keel::StringRef name = b.isNonEmptyVector() ? "a" : "b";
         const Dims &d = bad.dims();
         throw Error(keel::format("filter: b and a must be non-empty vectors ({} is {}x{}).",
                                  name, d.dim(0), d.dim(1)),

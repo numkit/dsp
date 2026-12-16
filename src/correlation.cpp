@@ -32,7 +32,7 @@ struct CorrArgs {
 };
 
 CorrArgs parseCorrArgs(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
-                       const char *fn)
+                       keel::StringRef fn)
 {
     static constexpr argcheck::EnumChoice<stem::signal::XcorrScale> kScaleChoices[] = {
         {"none", stem::signal::XcorrScale::None},
@@ -74,7 +74,7 @@ CorrArgs parseCorrArgs(const Value &x, const Value &arg2, const Value &arg3, con
 
 template <bool IsXcov>
 void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Value &arg4,
-                  const char *fn, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+                  keel::StringRef fn, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
     argcheck::requireNumericOrLogical(x, fn, "x", 1);

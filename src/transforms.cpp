@@ -30,7 +30,7 @@ namespace {
 Value cyclicShiftImpl(const Value &x, keel::i32 dim, bool inverse, keel::Allocator *mr)
 {
     if (!x.isNumeric() && !x.isLogical() && !x.isChar()) {
-        const char *fn = inverse ? "ifftshift" : "fftshift";
+        const keel::StringRef fn = inverse ? "ifftshift" : "fftshift";
         argcheck::require(x, fn, "x", 1, argcheck::kNumericLogicalChar);
     }
     if (x.type() == ValueType::EMPTY || x.numel() <= 1u) {

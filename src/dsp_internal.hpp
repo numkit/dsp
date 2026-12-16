@@ -33,7 +33,7 @@ inline constexpr argcheck::EnumChoice<stem::signal::ConvShape> kConvShapeChoices
 
 inline stem::signal::ConvShape parseConvShape(const Value &v,
                                               keel::StringRef defaultShape,
-                                              const char *fn)
+                                              keel::StringRef fn)
 {
     stem::signal::ConvShape sh = (defaultShape == "same")
         ? stem::signal::ConvShape::Same

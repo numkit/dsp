@@ -136,7 +136,7 @@ TEST(DspCppApiTest, Ifft2SymmetricAndResizeError)
     ASSERT_FALSE(R4.isComplex());
     ASSERT_EQ(R4.dims().rows(), 4u);
     ASSERT_EQ(R4.dims().cols(), 4u);
-    EXPECT_THROW(dsp::fft2(X, Value::scalar(4.0, mr), Value(), mr), numkit::Error);
+    EXPECT_THROW(keel::discard(dsp::fft2(X, Value::scalar(4.0, mr), Value(), mr)), numkit::Error);
 }
 
 TEST(DspCppApiTest, FftSignConventionAndImpulsePhaseRamp)
@@ -185,9 +185,9 @@ TEST(DspCppApiTest, FftZeroPadTruncateDimAndErrors)
     for (keel::usize i = 0; i < 4; ++i)
         EXPECT_NEAR(X3.data<keel::c64>()[i].real(), double(i + 1), 1e-12);
 
-    EXPECT_THROW(dsp::fft(x, Value(), Value::scalar(4.0, mr), mr), numkit::Error);
-    EXPECT_THROW(dsp::fft(x, Value(), Value::scalar(-1.0, mr), mr), numkit::Error);
-    EXPECT_THROW(dsp::ifft(x, Value(), Value::scalar(99.0, mr), Value(), mr), numkit::Error);
+    EXPECT_THROW(keel::discard(dsp::fft(x, Value(), Value::scalar(4.0, mr), mr)), numkit::Error);
+    EXPECT_THROW(keel::discard(dsp::fft(x, Value(), Value::scalar(-1.0, mr), mr)), numkit::Error);
+    EXPECT_THROW(keel::discard(dsp::ifft(x, Value(), Value::scalar(99.0, mr), Value(), mr)), numkit::Error);
 }
 
 TEST(DspCppApiTest, Fft3DAndNonPow2AndRadix4)
@@ -317,7 +317,7 @@ TEST(DspCppApiTest, Fft2FftnCztInterpftShiftNextpow2)
     EXPECT_EQ(charOut.type(), ValueType::DOUBLE);
     ASSERT_EQ(charOut.numel(), 3u);
     EXPECT_DOUBLE_EQ(charOut.data<keel::f64>()[0], 7.0);
-    EXPECT_THROW(dsp::nextpow2(numkit::structs::create(mr), mr), numkit::Error);
+    EXPECT_THROW(keel::discard(dsp::nextpow2(numkit::structs::create(mr), mr)), numkit::Error);
 
     Value odd = makeRealRow(mr, {10.0, 20.0, 30.0, 40.0, 50.0});
     Value sh = dsp::fftshift(odd, Value(), mr);

@@ -78,13 +78,13 @@ void runCorrOrCov(const Value &x, const Value &arg2, const Value &arg3, const Va
 {
     argcheck::checkNargout(outs.size(), 2u, fn);
     argcheck::requireNumericOrLogical(x, fn, "x", 1);
-    if (x.dims().ndim() > 2u)
+    if (x.dims().ndim() > 2)
         throw Error(keel::format("{}: input must be at most 2-D", fn), 0, 0, fn, "",
                     keel::format("numkit:{}:expected2D", fn));
     const CorrArgs args = parseCorrArgs(x, arg2, arg3, arg4, fn);
     const Value &y = *args.yPtr;
     argcheck::requireNumericOrLogical(y, fn, "y", 2);
-    if (y.dims().ndim() > 2u)
+    if (y.dims().ndim() > 2)
         throw Error(keel::format("{}: input must be at most 2-D", fn), 0, 0, fn, "",
                     keel::format("numkit:{}:expected2D", fn));
     if (args.hasY && (!x.dims().isVector() || !y.dims().isVector()))

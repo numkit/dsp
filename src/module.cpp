@@ -2,11 +2,13 @@
 //
 // Global registration of the 15 base-language DSP builtins via compile-time sys::entry.
 
+#include "dsp_aot_paths.hpp"
 #include "dsp_internal.hpp"
 
 #include <keel/ref.h>
 
 #include <numkit/dsp.hpp>
+#include <numkit/sys/aot_module.hpp>
 #include <numkit/sys/bind.hpp>
 #include <numkit/sys/plugin.hpp>
 
@@ -62,6 +64,35 @@ constexpr HelpItem kDspHelp[] = {
     {"filter2", "filter2(B, X, [SHAPE])", "2-D digital filter"},
 };
 
+constexpr sys::AotTypeTag kMatRealOrCplxParam[] = {sys::AotTypeTag::MatRealOrComplexF64};
+constexpr sys::AotTypeTag kScalarNumParam[] = {sys::AotTypeTag::ScalarNumeric};
+constexpr keel::StringRef kDspAotIncludes[] = {"<numkit/dsp/aot.hpp>"};
+constexpr keel::StringRef kDspAotIncDirs[] = {
+    NUMKIT_DSP_AOT_INCLUDE_DIR,
+    NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR,
+    NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR,
+};
+constexpr keel::StringRef kDspAotLinkLibs[] = {"stem_signal", "keel_fft"};
+constexpr keel::StringRef kDspAotWasiDirs[] = {
+    NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR,
+    NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR,
+};
+constexpr sys::AotFnView kDspAotFns[] = {
+    {"fft",      1, 1, sys::AotTypeTag::MatC64, "numkit::dsp::aot::fft",      0u,   ExportScope::CoreBuiltin,   {}, keel::ArrayRef<sys::AotTypeTag>(kMatRealOrCplxParam)},
+    {"ifft",     1, 1, sys::AotTypeTag::MatC64, "numkit::dsp::aot::ifft",     0u,   ExportScope::CoreBuiltin,   {}, keel::ArrayRef<sys::AotTypeTag>(kMatRealOrCplxParam)},
+    {"hann",     1, 1, sys::AotTypeTag::MatF64, "numkit::dsp::aot::hann",     0x1u, ExportScope::NamespaceOnly, {}, keel::ArrayRef<sys::AotTypeTag>(kScalarNumParam)},
+    {"hamming",  1, 1, sys::AotTypeTag::MatF64, "numkit::dsp::aot::hamming",  0x1u, ExportScope::NamespaceOnly, {}, keel::ArrayRef<sys::AotTypeTag>(kScalarNumParam)},
+    {"blackman", 1, 1, sys::AotTypeTag::MatF64, "numkit::dsp::aot::blackman", 0x1u, ExportScope::NamespaceOnly, {}, keel::ArrayRef<sys::AotTypeTag>(kScalarNumParam)},
+};
+constexpr sys::AotModuleView kDspAotModule{
+    "dsp",
+    keel::ArrayRef<keel::StringRef>(kDspAotIncludes),
+    keel::ArrayRef<keel::StringRef>(kDspAotIncDirs),
+    keel::ArrayRef<keel::StringRef>(kDspAotLinkLibs),
+    keel::ArrayRef<keel::StringRef>(kDspAotWasiDirs),
+    keel::ArrayRef<sys::AotFnView>(kDspAotFns),
+};
+
 } // namespace
 
 void install(PluginContext &ctx)
@@ -70,6 +101,7 @@ void install(PluginContext &ctx)
     ctx.registerFunctions("dsp", keel::ArrayRef<BuiltinEntry>(kDspNsExtras));
     ctx.registerHelpTopic("dsp", "Fourier transforms, convolution, and digital filtering.",
                           false, keel::ArrayRef<HelpItem>(kDspHelp));
+    ctx.registerAotModule(kDspAotModule);
 }
 
 } // namespace numkit::dsp

@@ -78,12 +78,49 @@ add_library(numkit::dsp ALIAS numkit_dsp)
 
 target_compile_definitions(numkit_dsp PUBLIC NUMKIT_DSP_STATIC=1)
 
+set(NUMKIT_DSP_AOT_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aot")
+file(TO_CMAKE_PATH "${NUMKIT_DSP_AOT_INCLUDE_DIR}" NUMKIT_DSP_AOT_INCLUDE_DIR)
+set(NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR "")
+if(TARGET keel_fft)
+    get_target_property(_dsp_kfft_sd keel_fft SOURCE_DIR)
+    if(_dsp_kfft_sd AND EXISTS "${_dsp_kfft_sd}/include/keel/fft.h")
+        set(NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR "${_dsp_kfft_sd}/include")
+    endif()
+endif()
+if(NOT NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/fft/include/keel/fft.h")
+    get_filename_component(NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/fft/include" ABSOLUTE)
+endif()
+file(TO_CMAKE_PATH "${NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR}" NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR)
+set(NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR "")
+if(TARGET stem_signal)
+    get_target_property(_dsp_ssig_sd stem_signal SOURCE_DIR)
+    if(_dsp_ssig_sd AND EXISTS "${_dsp_ssig_sd}/include/stem/signal.h")
+        set(NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR "${_dsp_ssig_sd}/include")
+    endif()
+endif()
+if(NOT NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/signal/include/stem/signal.h")
+    get_filename_component(NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/signal/include" ABSOLUTE)
+endif()
+file(TO_CMAKE_PATH "${NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR}" NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/dsp_aot_paths.hpp"
+"#pragma once\n"
+"#define NUMKIT_DSP_AOT_INCLUDE_DIR \"${NUMKIT_DSP_AOT_INCLUDE_DIR}\"\n"
+"#define NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR \"${NUMKIT_DSP_KEEL_FFT_INCLUDE_DIR}\"\n"
+"#define NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR \"${NUMKIT_DSP_STEM_SIGNAL_INCLUDE_DIR}\"\n")
+
 target_include_directories(numkit_dsp
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_BINARY_DIR}/generated
+)
+
+include(GNUInstallDirs)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/aot/numkit"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
 )
 
 target_link_libraries(numkit_dsp

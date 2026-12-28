@@ -36,6 +36,16 @@ constexpr BuiltinEntry kDspBuiltins[] = {
     entryMulti<"impulse", 2u, 3u, 3u, &impulse>(),
 };
 
+constexpr BuiltinEntry kDspNsExtras[] = {
+    entry<"hann",     &hann,     1u>(),
+    entry<"hamming",  &hamming,  1u>(),
+    entry<"blackman", &blackman, 1u>(),
+    entry<"window",   &window,   2u>(),
+    entry<"rms",      &rms,      1u>(),
+    entry<"db2mag",   &db2mag,   1u>(),
+    entry<"mag2db",   &mag2db,   1u>(),
+};
+
 constexpr HelpItem kDspHelp[] = {
     {"fft", "fft(X, [N, DIM])", "1-D Fast Fourier Transform"},
     {"ifft", "ifft(X, [N, DIM])", "1-D Inverse Fast Fourier Transform"},
@@ -56,7 +66,8 @@ constexpr HelpItem kDspHelp[] = {
 
 void install(PluginContext &ctx)
 {
-    ctx.registerFunctions("", keel::ArrayRef<BuiltinEntry>(kDspBuiltins));
+    ctx.registerFunctions("dsp", keel::ArrayRef<BuiltinEntry>(kDspBuiltins), ExportScope::CoreBuiltin);
+    ctx.registerFunctions("dsp", keel::ArrayRef<BuiltinEntry>(kDspNsExtras));
     ctx.registerHelpTopic("dsp", "Fourier transforms, convolution, and digital filtering.",
                           false, keel::ArrayRef<HelpItem>(kDspHelp));
 }

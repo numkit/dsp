@@ -637,6 +637,55 @@ requires (N >= 1u && N <= 3u)
     return moveValueOut<N>(buf);
 }
 
+// ── Windows & Level Metrics (stem::signal delegation) ───────────────────────
+
+/// @brief Hann window vector of length \p l.
+/// @param l      Non-negative window length.
+/// @param sflag  Optional sampling flag (`"symmetric"` or `"periodic"`).
+/// @param mr     Memory resource for output allocation (`nullptr` for process default).
+/// @return       Column vector of length \p l (`DOUBLE`).
+[[nodiscard]] NUMKIT_DSP_API Value hann(const Value &l, const Value &sflag = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Hamming window vector of length \p l.
+/// @param l      Non-negative window length.
+/// @param sflag  Optional sampling flag (`"symmetric"` or `"periodic"`).
+/// @param mr     Memory resource for output allocation (`nullptr` for process default).
+/// @return       Column vector of length \p l (`DOUBLE`).
+[[nodiscard]] NUMKIT_DSP_API Value hamming(const Value &l, const Value &sflag = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Blackman window vector of length \p l.
+/// @param l      Non-negative window length.
+/// @param sflag  Optional sampling flag (`"symmetric"` or `"periodic"`).
+/// @param mr     Memory resource for output allocation (`nullptr` for process default).
+/// @return       Column vector of length \p l (`DOUBLE`).
+[[nodiscard]] NUMKIT_DSP_API Value blackman(const Value &l, const Value &sflag = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Named window generator (`"hann"`, `"hamming"`, `"blackman"`, `"bartlett"`, `"rectwin"`, `"flattopwin"`).
+/// @param kind  Window name text.
+/// @param l     Non-negative window length.
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Column vector of length \p l (`DOUBLE`).
+[[nodiscard]] NUMKIT_DSP_API Value window(const Value &kind, const Value &l, keel::Allocator *mr = nullptr);
+
+/// @brief Root-mean-square level along \p dim (or first non-singleton axis).
+/// @param x    Real or complex numeric input.
+/// @param dim  Optional 1-based dimension index.
+/// @param mr   Memory resource for output allocation (`nullptr` for process default).
+/// @return     RMS level array (`DOUBLE` or `SINGLE`).
+[[nodiscard]] NUMKIT_DSP_API Value rms(const Value &x, const Value &dim = Value(), keel::Allocator *mr = nullptr);
+
+/// @brief Convert decibels to linear magnitude (`10^(ydb / 20)`).
+/// @param ydb  Input magnitude in dB.
+/// @param mr   Memory resource for output allocation (`nullptr` for process default).
+/// @return     Linear magnitude array.
+[[nodiscard]] NUMKIT_DSP_API Value db2mag(const Value &ydb, keel::Allocator *mr = nullptr);
+
+/// @brief Convert linear magnitude to decibels (`20 * log10(y)`).
+/// @param y   Input linear magnitude (real or complex).
+/// @param mr  Memory resource for output allocation (`nullptr` for process default).
+/// @return    Magnitude array in dB.
+[[nodiscard]] NUMKIT_DSP_API Value mag2db(const Value &y, keel::Allocator *mr = nullptr);
+
 /// @}
 
 } // namespace numkit::dsp

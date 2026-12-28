@@ -71,6 +71,7 @@ add_library(numkit_dsp STATIC
     src/correlation.cpp
     src/filter.cpp
     src/impulse.cpp
+    src/windows_metrics.cpp
     src/module.cpp
 )
 add_library(numkit::dsp ALIAS numkit_dsp)
